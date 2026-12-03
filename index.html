@@ -702,6 +702,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       lacks: new Set(["n", "majuna", "powe", "linluwi", "su", "te", "to", "kiki", "wa"]),
       word: (w) => w,
       join: { "-": "-", "+": "+" }, // no side-by-side join (&): a segment with one is shown as letters
+      // Every word has a joined form after - or +, but a join that starts with pi reads as the font's long pi (pi+,
+      // pi-), so it is shown as letters too.
+      nojoin: /^pi[+\-]/,
       cart: (ws) => "[" + ws.map((w) => "_" + w).join("") + "]",
       // Only pi has a long form, in three fixed lengths (pi+, pi++, pi+++) that cover one, two and three glyphs. Other
       // long glyphs are drawn as their words, without the line; lined() tells the tap bubble which is which.
@@ -758,6 +761,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     }
     const p = (seg.t.match(TRAIL) || [""])[0], core = seg.t.slice(0, seg.t.length - p.length);
     if (!core) return f.punct(p);
+    if (f.nojoin && f.nojoin.test(core)) return null;
     const bits = core.split(/([&+\-])/);
     let out = "";
     for (let i = 0; i < bits.length; i++) {
@@ -774,6 +778,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // on every redraw, and each ask would otherwise start another fetch. It is asked for again when the connection comes
   // back, or when the user picks it again.
   const loaded = new Set(["nasin"]), loading = new Map(), failed = new Set();
+  const FONT_WAIT = 15000; // a load that has not settled by then counts as failed, so nothing waits on it for good
   const fit = { nasin: { k: 1, dy: 0 } };
   // How far a text's ink reaches above (up) and below (down) the middle baseline, as a share of the font size. Read
   // from the drawn pixels, not from measureText's actualBoundingBox: Safari's box is not the ink for these fonts (toki
@@ -816,9 +821,15 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       document.fonts.add(face);
       // nasin nanpa is the yardstick the font is measured against, so the measuring waits for it too: at boot both may
       // still be on their way, and a fit measured against the fallback font would be kept for the session.
-      loading.set(f.id, face.load().then(() => document.fonts.load(`100px ${FONT}`, "toki")).then(
-        () => { fit[f.id] = measureFit(f); loaded.add(f.id); fontLoaded(f.id); },
-        () => { loading.delete(f.id); document.fonts.delete(face); failed.add(f.id); fontFailed(f.id); }));
+      // A connection that takes the request and then stalls would leave the load unsettled, so it is raced against a
+      // clock. Whichever settles first counts; a load that lands after the clock is dropped with its face.
+      let timer = 0;
+      const late = new Promise((_, reject) => { timer = setTimeout(reject, FONT_WAIT); });
+      const load = face.load().then(() => document.fonts.load(`100px ${FONT}`, "toki"));
+      load.catch(() => {});
+      loading.set(f.id, Promise.race([load, late]).then(
+        () => { clearTimeout(timer); fit[f.id] = measureFit(f); loaded.add(f.id); fontLoaded(f.id); },
+        () => { clearTimeout(timer); loading.delete(f.id); document.fonts.delete(face); failed.add(f.id); fontFailed(f.id); }));
     }
     return loading.get(f.id);
   }
@@ -1068,10 +1079,15 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   function render() {
     // The image is drawn in the chosen font and no other. One still on its way is waited for: the preview dims, Copy and
     // Share wait for the paint fontLoaded() makes, and a font that fails has fontFailed() go back to nasin nanpa.
+    // The dimmed image is the last paint, not this text: Save and the glyph tap are off until the new paint lands
+    // (no currentBlob, no lastPaint). The box's marks and the notice still follow the text, from segments laid out
+    // in nasin nanpa; what the chosen font cannot draw is added when it has arrived.
     const f = fontOf(state.font);
     if (f.url && !loaded.has(f.id)) {
       if (failed.has(f.id)) return fontFailed(f.id);
       currentBlob = null; outEl.classList.add("waiting"); loadFont(f.id);
+      lastPaint = null; tapped = null;
+      syncTap(paint(textEl.value, { ...state, font: "nasin" }).boxes.map((b) => b.seg));
       if (!pendingPaint) { let resolve; const promise = new Promise((r) => { resolve = r; }); pendingPaint = { promise, resolve }; }
       return (renderPromise = pendingPaint.promise);
     }
@@ -1108,7 +1124,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   function blobNow() { return currentBlob ? Promise.resolve(currentBlob) : renderPromise; }
 
   copyBtn.addEventListener("click", async () => {
-    recordRecent();
+    // Recorded once the image is in hand, whether or not the clipboard takes it: a font still on its way may fail, and
+    // the image is then in nasin nanpa, which is what the recent should say.
+    Promise.resolve(blobNow()).then((blob) => { if (blob) recordRecent(); });
     try {
       if (!window.ClipboardItem || !navigator.clipboard?.write) throw new Error("unsupported");
       // Safari wants the promise handed over synchronously inside the tap.
@@ -1123,10 +1141,11 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   if (probe && navigator.canShare && navigator.canShare({ files: [probe] })) {
     shareBtn.hidden = false;
     shareBtn.addEventListener("click", async () => {
-      // Taken before the share sheet opens: a setting changed while it is open changes the preview, not the image sent.
-      const entry = recentNow();
       try {
         const blob = await blobNow();
+        // Taken once the image is in hand (a font on its way may have failed, and the image gone back to nasin nanpa)
+        // and before the share sheet opens: a setting changed while it is open changes the preview, not the image sent.
+        const entry = recentNow();
         await navigator.share({ files: [new File([blob], "sitelen-pona.png", { type: "image/png" })] });
         recordRecent(entry);
       } catch (e) {
@@ -1136,7 +1155,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     });
   }
   if (!window.__IS_ARTIFACT__) saveLink.hidden = false;
-  saveLink.addEventListener("click", () => recordRecent());
+  // Nothing to save before the first paint, or while the chosen font is on its way: the link still holds the last image.
+  saveLink.addEventListener("click", (e) => { if (!currentBlob) { e.preventDefault(); return; } recordRecent(); });
 
   // ---------- options ----------
   const sizeGroup = $("size");
@@ -1222,7 +1242,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       else img.removeAttribute("src");
     }
   }
-  function setFont(id) { state.font = id; store.set("font", id); syncFont(); if (sheetBuilt) syncSheetGlyphs(); }
+  let comeBack = null; // the stored pick, asked for again after it failed: it is chosen again when it arrives
+  function setFont(id) { comeBack = null; state.font = id; store.set("font", id); syncFont(); if (sheetBuilt) syncSheetGlyphs(); }
   fontGroup.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     failed.delete(b.dataset.v); // picking a font again is how to ask for it again
@@ -1230,13 +1251,15 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   });
   // A font has arrived: redraw whatever shows it.
   function fontLoaded(id) {
+    if (id === comeBack) { comeBack = null; state.font = id; syncFont(); }
     if (!fontsReady) return;
     if (id === state.font) { render(); if (sheetBuilt) syncSheetGlyphs(); } // render() redraws the font cards too
     else syncFontPick();
     if (recents.some((r) => settingsOf(r).font === id)) renderShelf();
   }
   // A font did not arrive: its card says so. Nothing can be drawn in it, so when it is the chosen font the choice goes
-  // back to nasin nanpa for this launch, with a toast; the stored pick stays, and is tried again next time.
+  // back to nasin nanpa, with a toast; the stored pick stays, and is tried again next time or when the connection
+  // comes back.
   function fontFailed(id) {
     const chosen = id === state.font;
     if (chosen) {
@@ -1247,11 +1270,13 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     syncFont();
     return chosen && fontsReady ? render() : renderPromise;
   }
-  // Back online: ask again for the fonts that something shows.
+  // Back online: ask again for the fonts that something shows, and for the stored pick if it failed. The pick is the
+  // chosen font again once it arrives; picking another font in the meantime (setFont) calls that off.
   addEventListener("online", () => {
-    const again = [...failed];
+    const again = [...failed], want = store.get("font", "nasin");
     failed.clear(); syncFont();
-    for (const id of again) if (id === state.font || recents.some((r) => settingsOf(r).font === id)) loadFont(id);
+    if (want !== state.font && again.includes(want)) comeBack = want;
+    for (const id of again) if (id === want || recents.some((r) => settingsOf(r).font === id)) loadFont(id);
   });
   $("opts-done").addEventListener("click", () => optsEl.close());
   optsEl.addEventListener("click", (e) => { if (e.target === optsEl) optsEl.close(); });
@@ -1292,7 +1317,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   syncSize(); syncStyle(); syncFont();
   function boot() { if (fontsReady) return; fontsReady = true; render(); renderShelf(); }
   // The first paint waits for nasin nanpa, which the page itself needs. The chosen font gets a moment to arrive before
-  // the rest shows; past that, the shelf and the notice go ahead while render() keeps waiting for it.
+  // the rest shows; past that, the shelf, the box's marks and the notice go ahead while render() keeps waiting for it.
   document.fonts.load(`64px ${FONT}`, "toki").catch(() => {})
     .then(() => Promise.race([loadFont(state.font), new Promise((r) => setTimeout(r, 1500))]))
     .then(boot, boot);
@@ -1554,21 +1579,21 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   }
   async function copyRecent(r) {
     const o = settingsOf(r), f = fontOf(o.font), noFont = () => f.url && !loaded.has(f.id);
+    let fontGone = false; // the font was waited for and did not come; a font merely still loading is not that
     if (f.url && failed.has(f.id)) { toast(f.name + " couldn't load, so this image can't be made right now."); return; }
     try {
       if (!window.ClipboardItem || !navigator.clipboard?.write) throw new Error("unsupported");
       // Safari wants the promise handed over synchronously inside the tap; the recent's font is waited for inside it.
       const png = loadFont(o.font).then(() => {
-        if (noFont()) throw new Error("font");
+        if (noFont()) { fontGone = true; throw new Error("font"); }
         return new Promise((resolve) => paint(r.text, o).toBlob(resolve, "image/png"));
       });
       await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
-      if (noFont()) throw new Error("font");
       toast("Copied. Paste it in your chat.");
     } catch {
-      toast(noFont() ? f.name + " couldn't load, so this image can't be made right now." : "Copying isn't allowed here. Open it, then press and hold the image.");
+      toast(fontGone ? f.name + " couldn't load, so this image can't be made right now." : "Copying isn't allowed here. Open it, then press and hold the image.");
     }
-    if (!noFont()) recordRecent({ text: r.text, ...o });
+    if (!fontGone) recordRecent({ text: r.text, ...o });
   }
 
   let shelfOpen = false;
@@ -2020,8 +2045,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 
   let segs = [], words = [], mirrorText = "", tapped = null; // tapped: the segment's index, and the text it was tapped in
   // After each paint: the segments the preview now shows, the mirror rebuilt around them, and the ring kept or dropped.
-  function syncTap() {
-    segs = lastPaint.boxes.map((b) => b.seg);
+  function syncTap(now = lastPaint.boxes.map((b) => b.seg)) {
+    segs = now;
     const text = textEl.value, frag = document.createDocumentFragment();
     let i = 0;
     segs.forEach((s, n) => {
@@ -2049,8 +2074,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     words.forEach((w, n) => w.classList.toggle("typing", typing(n)));
     const plain = [...new Set(segs.filter((s, n) => !s.glyph && !typing(n)).map((s) => bare(s.t)))].join(", ");
     const lacks = [...new Set(segs.filter((s, n) => s.run.letters && !typing(n)).map((s) => (s.t[0] === "[" ? s.t : s.long ? lettersOf(s) : bare(s.t))))].join(", ");
-    if (plain + "\n" + lacks === noticed) return;
-    noticed = plain + "\n" + lacks;
+    const key = state.font + "\n" + plain + "\n" + lacks; // the sentence names the font, so the font is part of the key
+    if (key === noticed) return;
+    noticed = key;
     if (plain || lacks) {
       const bold = (t) => { const b = document.createElement("b"); b.textContent = t; return b; };
       unknownEl.replaceChildren(

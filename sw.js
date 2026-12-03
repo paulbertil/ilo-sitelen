@@ -1,6 +1,7 @@
 // ilo sitelen service worker: keeps the app usable offline.
 // The default sitelen pona font is embedded in index.html, so caching the shell is enough to start. The other fonts
-// in fonts/ are cached the first time the page asks for one, in their own cache that outlives a new version.
+// in fonts/ (the .woff2 files, not the license texts beside them) are cached the first time the page asks for one,
+// in their own cache that outlives a new version.
 // Bump CACHE with every deploy. The changed file is what makes the browser install this worker again,
 // and the page shows its Update banner once the new worker is installed and waiting. A font file's name carries its
 // version, so a new font is a new file; bump FONTS only to clear the old files out.
@@ -48,7 +49,7 @@ self.addEventListener("fetch", (event) => {
     // the one cached copy. A new version ships with a new CACHE name, and the page offers to switch once that worker
     // is installed. Other same-origin requests (og-2.png, the sitemap, a 404 route) go to the network as usual.
     const plain = url.origin + url.pathname;
-    if (plain.startsWith(new URL("./fonts/", self.location.href).href)) {
+    if (plain.startsWith(new URL("./fonts/", self.location.href).href) && plain.endsWith(".woff2")) {
       // A font file: from its cache once fetched; it only changes with a new file name or a new FONTS cache.
       event.respondWith(
         caches.open(FONTS).then((cache) =>
