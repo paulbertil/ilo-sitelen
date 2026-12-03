@@ -746,14 +746,15 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 
   // Words run together, as a cartouche holds them: "mamaala" is mama, ala. Longest word first, backing off when the
   // rest will not split. Each start is tried once, so a text that will not split (one typed halfway) stays quick.
-  function splitWords(s) {
+  // Only words that pass can() count, so a font without misa still reads "misama" as mi, sama.
+  function splitWords(s, can) {
     const memo = new Map();
     const from = (i) => {
       if (i === s.length) return [];
       if (memo.has(i)) return memo.get(i);
       let out = null;
       for (let n = Math.min(s.length - i, 15); n > 0 && !out; n--) {
-        const w = s.slice(i, i + n), rest = WORDS.has(w) && from(i + n);
+        const w = s.slice(i, i + n), rest = can(w) && from(i + n);
         if (rest) out = [w, ...rest];
       }
       memo.set(i, out);
@@ -775,7 +776,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     }
     if (seg.t[0] === "[") {
       const end = seg.t.indexOf("]"), inner = seg.t.slice(1, end);
-      const ws = (seg.parts || [inner]).map(splitWords);
+      const ws = (seg.parts || [inner]).map((p) => splitWords(p, can));
       if (ws.some((w) => !w)) return null;
       const flat = ws.flat();
       return flat.every(can) ? f.cart(flat) + f.punct(seg.t.slice(end + 1)) : null;
