@@ -51,13 +51,13 @@ self.addEventListener("fetch", (event) => {
     const plain = url.origin + url.pathname;
     if (plain.startsWith(new URL("./fonts/", self.location.href).href) && plain.endsWith(".woff2")) {
       // A font file: from its cache once fetched; it only changes with a new file name or a new FONTS cache.
+      // A cache that cannot be opened or read counts as a miss: the font still comes from the network, and is not kept.
       event.respondWith(
-        caches.open(FONTS).then((cache) =>
-          cache.match(plain).then((hit) => hit || fetch(req).then((res) => {
-            if (res.ok) event.waitUntil(cache.put(plain, res.clone()).catch(() => {}));
+        caches.open(FONTS).then((cache) => cache.match(plain).then((hit) => ({ cache, hit }))).catch(() => ({}))
+          .then(({ cache, hit }) => hit || fetch(req).then((res) => {
+            if (res.ok && cache) event.waitUntil(cache.put(plain, res.clone()).catch(() => {}));
             return res;
           }))
-        )
       );
       return;
     }

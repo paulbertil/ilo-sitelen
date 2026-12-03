@@ -827,8 +827,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       const late = new Promise((_, reject) => { timer = setTimeout(reject, FONT_WAIT); });
       const load = face.load().then(() => document.fonts.load(`100px ${FONT}`, "toki"));
       load.catch(() => {});
-      loading.set(f.id, Promise.race([load, late]).then(
-        () => { clearTimeout(timer); fit[f.id] = measureFit(f); loaded.add(f.id); fontLoaded(f.id); },
+      // Measuring is part of loading: if it throws, the font has failed too, and is not left neither loaded nor failed.
+      loading.set(f.id, Promise.race([load, late]).then(() => { fit[f.id] = measureFit(f); loaded.add(f.id); }).then(
+        () => { clearTimeout(timer); fontLoaded(f.id); },
         () => { clearTimeout(timer); loading.delete(f.id); document.fonts.delete(face); failed.add(f.id); fontFailed(f.id); }));
     }
     return loading.get(f.id);
@@ -837,7 +838,10 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // chosen font cannot draw is shown as the typed letters, like a word that is not toki pona; letters marks that for
   // the mirror, the notice and the tap bubble. (A font not loaded draws nothing it can: render() does not paint with one.)
   // A long glyph shown as letters reads as it was typed, wile1(moku pona), not as the run handed to nasin nanpa.
-  const lettersOf = (seg) => (!seg.long ? seg.t : seg.long.rev ? "(" + seg.long.words + ") la" : seg.long.head + "(" + seg.long.words + ")");
+  // A cartouche likewise: its words with their spaces, [su wa], or the name it was made from, not the run [suwa].
+  const cartLetters = (seg) => seg.name || (seg.parts ? "[" + seg.parts.join(" ") + "]" : seg.t.slice(0, seg.t.indexOf("]") + 1));
+  const lettersOf = (seg) => (seg.long ? (seg.long.rev ? "(" + seg.long.words + ") la" : seg.long.head + "(" + seg.long.words + ")")
+    : seg.t[0] === "[" ? cartLetters(seg) + seg.t.slice(seg.t.indexOf("]") + 1) : seg.t);
   function runFor(seg, size, id) {
     const f = fontOf(id), text = !seg.glyph ? null : !f.url ? seg.t : loaded.has(f.id) ? spell(seg, f) : null;
     if (text == null) return { text: lettersOf(seg), font: `600 ${Math.round(size * 0.42)}px ${SANS}`, dy: 0, letters: seg.glyph };
@@ -1098,6 +1102,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     syncFontPick(); // the font cards follow the colors and names settings while the dialog is open
 
     renderPromise = new Promise((resolve) => c.toBlob((blob) => {
+      // A paint overtaken while its PNG was being made (another render, or a font picked that is still on its way)
+      // does not land: whoever waited for it gets the paint that replaced it.
+      if (lastPaint !== c) { resolve(renderPromise); return; }
       currentBlob = blob;
       if (currentUrl) URL.revokeObjectURL(currentUrl);
       currentUrl = URL.createObjectURL(blob);
@@ -1141,6 +1148,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   if (probe && navigator.canShare && navigator.canShare({ files: [probe] })) {
     shareBtn.hidden = false;
     shareBtn.addEventListener("click", async () => {
+      const waited = !currentBlob; // the font was on its way: by the time the image is there, the tap may be too old to share on
       try {
         const blob = await blobNow();
         // Taken once the image is in hand (a font on its way may have failed, and the image gone back to nasin nanpa)
@@ -1150,7 +1158,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
         recordRecent(entry);
       } catch (e) {
         if (e && e.name === "AbortError") return;
-        toast("Sharing isn't available here. Use Copy instead.");
+        toast(waited && e && e.name === "NotAllowedError" ? "The image is ready. Tap Share again." : "Sharing isn't available here. Use Copy instead.");
       }
     });
   }
@@ -1226,15 +1234,17 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   }
   function syncFontPick() {
     if (!optsEl.open || !fontsReady) return;
-    const line = textEl.value.split("\n").find((l) => l.trim()) || "toki pona li pona";
-    const words = line.trim().split(/\s+/), o = { ...state, size: "s", sentences: true, font: "nasin" };
+    // Cut at segment ends, not at spaces: a cartouche or a long glyph with spaces in it, [mama ala], stays whole.
+    const line = textEl.value.split("\n").find((l) => parseLine(l, state.names).length) || "toki pona li pona";
+    const ends = parseLine(line, state.names), o = { ...state, size: "s", sentences: true, font: "nasin" };
+    const first = (n) => line.slice(ends[0].from, ends[n - 1].to);
     let n = 1;
-    while (n < Math.min(words.length, 5)) {
-      const c = paint(words.slice(0, n + 1).join(" "), o);
+    while (n < Math.min(ends.length, 5)) {
+      const c = paint(first(n + 1), o);
       if (c.width / c.height > 2.6) break;
       n++;
     }
-    const sample = words.slice(0, n).join(" ");
+    const sample = first(n);
     // A card shows its own font, and nothing until that has loaded (the dialog asks for every font when it opens).
     for (const f of FONTS) {
       const img = fontImgs.get(f.id);
@@ -2073,7 +2083,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const typing = (n) => segs[n].from <= at && at <= segs[n].to;
     words.forEach((w, n) => w.classList.toggle("typing", typing(n)));
     const plain = [...new Set(segs.filter((s, n) => !s.glyph && !typing(n)).map((s) => bare(s.t)))].join(", ");
-    const lacks = [...new Set(segs.filter((s, n) => s.run.letters && !typing(n)).map((s) => (s.t[0] === "[" ? s.t : s.long ? lettersOf(s) : bare(s.t))))].join(", ");
+    const lacks = [...new Set(segs.filter((s, n) => s.run.letters && !typing(n)).map((s) => (s.t[0] === "[" ? cartLetters(s) : s.long ? lettersOf(s) : bare(s.t))))].join(", ");
     const key = state.font + "\n" + plain + "\n" + lacks; // the sentence names the font, so the font is part of the key
     if (key === noticed) return;
     noticed = key;
