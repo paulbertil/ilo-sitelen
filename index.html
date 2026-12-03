@@ -1000,8 +1000,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const punct = (tok.match(TRAIL) || [""])[0].replace(/[;,"')\]]/g, (c) => (c === ";" ? ":" : ""));
     const core = tok.replace(TRAIL, "");
     if (!core) return punct ? [at({ t: punct, glyph: true })] : [];
-    if (isKnown(core)) return [at({ t: core.toLowerCase() + punct, glyph: true })];
+    // A capital makes a name, also when the name spells a word: jan Pona is a cartouche, jan pona is two words.
     if (names && /^[A-Z][A-Za-z]*$/.test(core) && nameToCartouche(core)) return [at({ t: nameToCartouche(core) + punct, glyph: true, name: core, parts: nameSounds(core) })];
+    if (isKnown(core)) return [at({ t: core.toLowerCase() + punct, glyph: true })];
     return [at({ t: core + punct, glyph: false })];
   }
 
