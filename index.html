@@ -201,6 +201,7 @@ textarea::placeholder { color: var(--muted); opacity: 0.7; }
    glyph shows it big with the word and its meaning. The image sits in a wrap so the ring can be laid over it; the overlay
    lets taps and the long press through to the image. */
 .out-wrap { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
+#out.waiting { opacity: 0.4; } /* the chosen font is on its way; the last image stands dimmed until it arrives */
 .out-ring { position: absolute; inset: var(--bw); pointer-events: none; }
 .ring { position: absolute; box-sizing: border-box; border: 3px solid var(--accent); background: rgba(232, 197, 131, 0.28); border-radius: 12px; opacity: 0; transition: left .14s, top .14s, width .14s, height .14s, opacity .15s; }
 .ring.show { opacity: 1; }
@@ -211,6 +212,7 @@ textarea::placeholder { color: var(--muted); opacity: 0.7; }
 .mirror .hit { background: rgba(232, 197, 131, 0.28); border-radius: 7px; box-shadow: 0 0 0 3px rgba(232, 197, 131, 0.28), 0 0 0 5px var(--accent); }
 /* A word outside toki pona gets a dashed red underline, except the one still being typed at the caret. */
 .mirror .plain:not(.typing) { text-decoration: underline; text-decoration-style: dashed; text-decoration-color: var(--danger); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.mirror .lacks:not(.typing) { text-decoration: underline; text-decoration-style: dotted; text-decoration-color: var(--muted); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 /* The bubble above the tapped glyph, placed by showTap: the glyph big, the word and its meaning beside it; a cartouche
    is wide, so it goes on top instead. It is let through to the image, so a tap on it lands on the glyph under it. */
 .wpop { position: absolute; z-index: 6; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; background: var(--bg); color: var(--fg); border: var(--bw) solid var(--line); border-radius: 16px; padding: 8px 14px 8px 10px; max-width: 280px; pointer-events: none; opacity: 0; transition: opacity .12s; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
@@ -283,6 +285,16 @@ label.setting { cursor: pointer; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 4px; border: var(--bw) solid var(--line); border-radius: 999px; }
 .seg button { border: 0; padding: 7px 0; min-height: 34px; gap: 5px; font-size: 0.88rem; background: transparent; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+/* Font: three cards, each the start of the message drawn in that font with its name under it, so they can be compared.
+   The chosen one is filled ochre, like a pressed pill. */
+.fontpick { grid-row: 3; grid-column: 1 / -1; margin-top: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.fontpick button { display: grid; gap: 6px; justify-items: center; min-width: 0; padding: 6px 6px 8px; border-radius: 14px; font-size: 0.82rem; }
+.fontpick button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.fontpick img { display: block; width: 100%; height: 44px; object-fit: contain; }
+.fontpick span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fontpick small { display: none; font-size: 0.72rem; opacity: 0.75; }
+.fontpick button[data-failed] small { display: block; }
+.fontpick button[data-failed] img { opacity: 0.4; }
 /* A palette as a small round chip before its name. The Theme chip is half Dark, half White, since the image takes whichever
    the app shows: its gradient is set from the two palettes in the script. */
 .swatch-chip { flex: none; width: 18px; height: 18px; border: 2px solid var(--line); border-radius: 50%; }
@@ -354,6 +366,11 @@ body.shelf-open .shelf { transform: none; visibility: visible; transition: trans
 .card.active .card-meta, .card.active .card-copy { color: inherit; }
 .card-img { display: flex; width: 100%; min-width: 0; justify-content: flex-start; border: 0; background: transparent; padding: 0; border-radius: 8px; }
 .card-img img { display: block; max-width: 100%; height: auto; border: 2px solid var(--line); border-radius: 8px; }
+/* A note whose font has not arrived has no image yet. A dashed box says so in its place and is the tap target, so the
+   note can still be opened; it runs the card's width, where an image would hug its own. */
+.card-wait { display: flex; align-items: center; width: 100%; min-height: 56px; padding: 8px 12px; border: 2px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 0.84rem; text-align: left; }
+.card.active .card-wait { color: inherit; border-color: currentColor; }
+.card.blank .card-win, .card.blank .card-clip { width: 100%; }
 .card-meta { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; color: var(--muted); }
 .card-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg); }
 .card.active .card-text { color: inherit; }
@@ -554,7 +571,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     <p>Type toki pona in the box above. ilo sitelen draws it in sitelen pona and gives you an image to paste into WhatsApp, Discord, Telegram or any chat. There is no font or keyboard to install, and it works offline once added to your home screen. It converts toki pona to sitelen pona, it does not translate: you write the toki pona, it draws the glyphs from the nasin nanpa font.</p>
   </details>
 
-  <footer>Created by jan Pewi · <a href="https://github.com/paulbertil" target="_blank" rel="noopener">GitHub</a><br>Glyphs from <a href="https://github.com/ETBCOR/nasin-nanpa" target="_blank" rel="noopener">nasin nanpa</a> by jan Itan (MIT license).</footer>
+  <footer>Created by jan Pewi · <a href="https://github.com/paulbertil" target="_blank" rel="noopener">GitHub</a><br>Glyphs from <a href="https://github.com/ETBCOR/nasin-nanpa" target="_blank" rel="noopener">nasin nanpa</a> by jan Itan (MIT license), <a href="https://github.com/janSame/linja-pona" target="_blank" rel="noopener">linja pona</a> by jan Same and <a href="https://github.com/kreativekorp/sitelen-seli-kiwen" target="_blank" rel="noopener">sitelen seli kiwen</a> by jan Lepeka (SIL Open Font License).</footer>
 </main>
 
 <aside class="shelf" id="shelf" aria-label="Recents">
@@ -605,6 +622,12 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     <span class="setting-help">Ink and background of the image</span>
     <div class="seg" role="group" aria-labelledby="style-name" id="style"></div>
   </div>
+  <div class="setting">
+    <span class="setting-glyph" aria-hidden="true">sitelen</span>
+    <span class="setting-name" id="font-name">Font</span>
+    <span class="setting-help">How the glyphs look. What a font can't draw is shown as letters</span>
+    <div class="fontpick" role="group" aria-labelledby="font-name" id="font"></div>
+  </div>
   <label class="setting">
     <span class="setting-glyph" aria-hidden="true">nimi</span>
     <span class="setting-name">Names</span>
@@ -648,7 +671,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // The suffixes above are the app's own notation and stay as they were under nasin nanpa 4. nasin nanpa 5 numbers its
   // alternates differently (the second glyph of a word is word2, the stems of a start at a2, an arrow on ni is typed
   // as the arrow), and no longer draws ?! as one glyph. toFont() turns what the app holds into what the font expects,
-  // and everything handed to the font goes through it: the canvas, the cheat sheet tiles and the glyph bubble.
+  // and everything handed to nasin nanpa goes through it: the canvas (runFor) and the cheat sheet tiles and glyph bubble (setGlyphs).
   const ALT_WORDS = Object.keys(ALT).sort((a, b) => b.length - a.length);
   const ARROW = ["<", "^", ">", "v", "<^", "^>", "v>", "v<"];
   function toFont(t) {
@@ -677,6 +700,196 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const FONT = "NasinNanpa";
   const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
+  // ---------- fonts ----------
+  // nasin nanpa is embedded and reads the app's own notation (toki&pona, mute1, [ilo]) as ligatures, so its segments are
+  // drawn as typed. The other two load from fonts/ the first time they are needed, and each gets a segment spelled its
+  // own way: linja pona has its own ligatures (toki-pona, [_mama_ala]); sitelen seli kiwen (the juniko build) reads
+  // only the UCSUR code points. No font stands in for another: a segment the chosen font cannot draw, a word it lacks,
+  // an alternate glyph like mute1 or a join it has no form of, is shown as the typed letters, like a word that is not
+  // toki pona.
+  // UCSUR: WORDS starts in code point order, pu and ku suli from U+F1900 up to ku; the words after ku sit apart.
+  // te, to and wa are the 2026 chart's code points. nasin nanpa keeps its older ones (U+F199E, U+F199F, U+F19C0), but
+  // it is driven by ligatures, never by these; seli kiwen has U+F199E as a combining tally mark and no U+F199F or U+F19C0.
+  const UCSUR_AFTER_KU = { pake: 0xF19A0, apeja: 0xF19A1, majuna: 0xF19A2, powe: 0xF19A3, linluwi: 0xF19A4, kiki: 0xF19A5, su: 0xF19A6, te: 0xF19B4, to: 0xF19B5, wa: 0xF19B8 };
+  const UCSUR = new Map([...WORDS].filter((w) => !NEWER.has(w)).map((w, i) => [w, String.fromCodePoint(i <= 136 ? 0xF1900 + i : UCSUR_AFTER_KU[w])]));
+  // A word added or moved before ku would shift every code point after it and draw the wrong glyphs without a word of
+  // warning, so both ends of the run are checked here.
+  if (UCSUR.get("a") !== "\u{F1900}" || UCSUR.get("ku") !== "\u{F1988}") throw new Error("WORDS is out of UCSUR order");
+  const FONTS = [
+    { id: "nasin", name: "nasin nanpa", family: FONT },
+    { id: "linja", name: "linja pona", family: "LinjaPona", url: "fonts/linja-pona-4.9.woff2",
+      // n is in the font only as a ligature with the space after it (n + space), and a segment drawn on its own has no
+      // space after it, so a lone n would come out as the Latin letter.
+      lacks: new Set(["n", "majuna", "powe", "linluwi", "su", "te", "to", "kiki", "wa", ...NEWER]), // and the words nasin nanpa 5 added
+      word: (w) => w,
+      join: { "-": "-", "+": "+" }, // no side-by-side join (&): a segment with one is shown as letters
+      // Every word has a joined form after - or +, but a join that starts with pi reads as the font's long pi (pi+,
+      // pi-), so it is shown as letters too.
+      nojoin: /^pi[+\-]/,
+      cart: (ws) => "[" + ws.map((w) => "_" + w).join("") + "]",
+      // Only pi has a long form, in three fixed lengths (pi+, pi++, pi+++) that cover one, two and three glyphs. Other
+      // long glyphs are drawn as their words, without the line; lined() tells the tap bubble which is which.
+      lined: (L) => L.head === "pi" && !L.rev,
+      long: (L, ws) => (L.rev ? ws.join(" ") + " la" : L.head === "pi" ? "pi" + "+".repeat(Math.min(ws.length, 3)) + ws.join(" ") : L.head + " " + ws.join(" ")),
+      // Its "." is a Latin period on the baseline; its middle dot (U+00B7) sits at the glyphs' middle, as sitelen pona's does.
+      punct: (p) => p.replace(/,/g, "").replace(/\./g, "·") },
+    { id: "seli", name: "seli kiwen", family: "SeliKiwen", url: "fonts/sitelen-seli-kiwen-2.3.woff2",
+      lacks: new Set(NEWER), // every word in WORDS, te, to and wa included, but for the words nasin nanpa 5 added (no code points here)
+      word: (w) => UCSUR.get(w),
+      join: { "&": "\u200D", "-": "\u{F1995}", "+": "\u{F1996}" }, // a zero-width joiner
+      cart: (ws) => "\u{F1990}" + ws.map((w) => UCSUR.get(w)).join("") + "\u{F1991}",
+      // UCSUR long glyphs: head, start, the glyphs, end; reversed: start, the glyphs, end, la.
+      long: (L, ws) => (L.rev ? "\u{F199A}" + ws.join("") + "\u{F199B}" + UCSUR.get("la") : UCSUR.get(L.head) + "\u{F1997}" + ws.join("") + "\u{F1998}"),
+      punct: (p) => p.replace(/,/g, "").replace(/\./g, "\u{F199C}").replace(/:/g, "\u{F199D}") },
+  ];
+  const fontOf = (id) => FONTS.find((f) => f.id === id) || FONTS[0];
+
+  // Words run together, as a cartouche holds them: "mamaala" is mama, ala. Longest word first, backing off when the
+  // rest will not split. Each start is tried once, so a text that will not split (one typed halfway) stays quick.
+  function splitWords(s) {
+    const memo = new Map();
+    const from = (i) => {
+      if (i === s.length) return [];
+      if (memo.has(i)) return memo.get(i);
+      let out = null;
+      for (let n = Math.min(s.length - i, 15); n > 0 && !out; n--) {
+        const w = s.slice(i, i + n), rest = WORDS.has(w) && from(i + n);
+        if (rest) out = [w, ...rest];
+      }
+      memo.set(i, out);
+      return out;
+    };
+    return from(0);
+  }
+  // A glyph segment spelled for font f, or null when f cannot draw all of it.
+  // A long glyph, pi(toki pona), is spelled from its words, each spelled on its own; the font's long() joins them.
+  // Syllable ticks in a cartouche, [pona,,], are not spelled, since a comma does not split into words.
+  function spell(seg, f) {
+    const can = (w) => WORDS.has(w) && !f.lacks.has(w);
+    if (seg.long) {
+      const inner = parseLine(seg.long.words, false);
+      if (!inner.length || inner.some((s) => !s.glyph)) return null;
+      const ws = inner.map((s) => spell(s, f));
+      if (ws.some((w) => w == null) || !(seg.long.rev || can(seg.long.head))) return null;
+      return f.long(seg.long, ws);
+    }
+    if (seg.t[0] === "[") {
+      const end = seg.t.indexOf("]"), inner = seg.t.slice(1, end);
+      const ws = (seg.parts || [inner]).map(splitWords);
+      if (ws.some((w) => !w)) return null;
+      const flat = ws.flat();
+      return flat.every(can) ? f.cart(flat) + f.punct(seg.t.slice(end + 1)) : null;
+    }
+    const p = (seg.t.match(TRAIL) || [""])[0], core = seg.t.slice(0, seg.t.length - p.length);
+    if (!core) return f.punct(p);
+    if (f.nojoin && f.nojoin.test(core)) return null;
+    const bits = core.split(/([&+\-])/);
+    let out = "";
+    for (let i = 0; i < bits.length; i++) {
+      if (i % 2) { if (f.join[bits[i]] == null) return null; out += f.join[bits[i]]; continue; }
+      if (!can(bits[i])) return null; // an alternate (mute1) is not a word here, so it is not drawn either
+      out += f.word(bits[i]);
+    }
+    return out + f.punct(p);
+  }
+
+  // Each font fills its em differently, so each is scaled to nasin nanpa's toki glyph and shifted to center the same
+  // way: the Size setting means the same in every font. Measured once the font has loaded.
+  // A font that failed to load (offline, or the file is missing) stays in failed: the shelf and the dialog ask for it
+  // on every redraw, and each ask would otherwise start another fetch. It is asked for again when the connection comes
+  // back, or when the user picks it again.
+  const loaded = new Set(["nasin"]), loading = new Map(), failed = new Set();
+  const FONT_WAIT = 15000; // a load that has not settled by then counts as failed, so nothing waits on it for good
+  const fit = { nasin: { k: 1, dy: 0 } };
+  // How far a text's ink reaches above (up) and below (down) the middle baseline, as a share of the font size. Read
+  // from the drawn pixels, not from measureText's actualBoundingBox: Safari's box is not the ink for these fonts (toki
+  // in nasin nanpa measures 80 high at 100px where the ink is 90), which drew linja pona too big and seli kiwen too
+  // small there and gave a long glyph's low line no room. One small drawing per text and font, then remembered.
+  const INK_PX = 100, inkOf = new Map();
+  const inkCtx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  function ink(text, family) {
+    const key = family + "\n" + text;
+    if (inkOf.has(key)) return inkOf.get(key);
+    if (inkOf.size > 600) inkOf.clear();
+    const font = `${INK_PX}px ${family}`, c = inkCtx.canvas;
+    inkCtx.font = font;
+    const w = Math.min(4096, Math.ceil(inkCtx.measureText(text).width) + INK_PX), h = INK_PX * 4, mid = h / 2;
+    c.width = w; c.height = h; // also clears it, and resets the context
+    inkCtx.font = font; inkCtx.textBaseline = "middle";
+    inkCtx.fillText(text, INK_PX / 2, mid);
+    const px = inkCtx.getImageData(0, 0, w, h).data;
+    const rowHasInk = (y) => { for (let i = y * w * 4 + 3, end = (y + 1) * w * 4; i < end; i += 4) if (px[i] > 32) return true; return false; };
+    let top = 0, bottom = h - 1;
+    while (top < h && !rowHasInk(top)) top++;
+    while (bottom > top && !rowHasInk(bottom)) bottom--;
+    const out = top === h ? { up: 0, down: 0 } : { up: (mid - top) / INK_PX, down: (bottom + 1 - mid) / INK_PX };
+    inkOf.set(key, out);
+    return out;
+  }
+  function measureFit(f) {
+    const a = ink("toki", FONT), b = ink(f.word("toki"), f.family);
+    const ah = a.up + a.down, bh = b.up + b.down;
+    if (!ah || !bh) return { k: 1, dy: 0 };
+    const k = ah / bh;
+    return { k, dy: (a.down - a.up) / 2 - k * (b.down - b.up) / 2 };
+  }
+  // Loads a font once. Until it has, nothing is drawn in it; once it has, whatever shows it is drawn (fontLoaded).
+  function loadFont(id) {
+    const f = fontOf(id);
+    if (loaded.has(f.id) || failed.has(f.id)) return Promise.resolve();
+    if (!loading.has(f.id)) {
+      const face = new FontFace(f.family, `url(${f.url})`, { display: "block" });
+      document.fonts.add(face);
+      // nasin nanpa is the yardstick the font is measured against, so the measuring waits for it too: at boot both may
+      // still be on their way, and a fit measured against the fallback font would be kept for the session.
+      // A connection that takes the request and then stalls would leave the load unsettled, so it is raced against a
+      // clock. Whichever settles first counts; a load that lands after the clock is dropped with its face.
+      let timer = 0;
+      const late = new Promise((_, reject) => { timer = setTimeout(reject, FONT_WAIT); });
+      const load = face.load().then(() => document.fonts.load(`100px ${FONT}`, "toki"));
+      load.catch(() => {});
+      // Measuring is part of loading: if it throws, the font has failed too, and is not left neither loaded nor failed.
+      loading.set(f.id, Promise.race([load, late]).then(() => { fit[f.id] = measureFit(f); loaded.add(f.id); }).then(
+        () => { clearTimeout(timer); fontLoaded(f.id); },
+        () => { clearTimeout(timer); loading.delete(f.id); document.fonts.delete(face); failed.add(f.id); fontFailed(f.id); }));
+    }
+    return loading.get(f.id);
+  }
+  // How a segment is drawn at a size: its text, the CSS font, and the shift down from the row's middle. A glyph the
+  // chosen font cannot draw is shown as the typed letters, like a word that is not toki pona; letters marks that for
+  // the mirror, the notice and the tap bubble. (A font not loaded draws nothing it can: render() does not paint with one.)
+  // A long glyph shown as letters reads as it was typed, wile1(moku pona), not as the run handed to nasin nanpa.
+  // A cartouche likewise: its words with their spaces, [su wa], or the name it was made from, not the run [suwa].
+  const cartLetters = (seg) => seg.name || (seg.parts ? "[" + seg.parts.join(" ") + "]" : seg.t.slice(0, seg.t.indexOf("]") + 1));
+  const lettersOf = (seg) => (seg.long ? (seg.long.rev ? "(" + seg.long.words + ") la" : seg.long.head + "(" + seg.long.words + ")")
+    : seg.t[0] === "[" ? cartLetters(seg) + seg.t.slice(seg.t.indexOf("]") + 1) : seg.t);
+  function runFor(seg, size, id) {
+    const f = fontOf(id), text = !seg.glyph ? null : !f.url ? toFont(seg.t) : loaded.has(f.id) ? spell(seg, f) : null;
+    if (text == null) return { text: lettersOf(seg), font: `600 ${Math.round(size * 0.42)}px ${SANS}`, dy: 0, letters: seg.glyph };
+    if (!f.url) return { text, font: `${size}px ${FONT}`, dy: 0, family: FONT, k: 1 };
+    const { k, dy } = fit[f.id];
+    return { text, font: `${size * k}px ${f.family}`, dy: dy * size, family: f.family, k };
+  }
+  // Glyphs in the page (a cheat sheet tile, the tap bubble) drawn as the image would draw them in the chosen font.
+  // nasin nanpa gets the text as toFont() spells it; another font gets one span per segment, spelled, scaled and shifted, and
+  // shows nothing until it has loaded.
+  function setGlyphs(node, str, segs) {
+    if (state.font === "nasin") { node.textContent = toFont(str); return; }
+    if (!loaded.has(state.font)) { node.replaceChildren(); return; }
+    const kids = [];
+    (segs || parseLine(str, true)).forEach((s, i) => {
+      const r = runFor(s, 1, state.font);
+      if (i) kids.push(" ");
+      const span = el("span", {}, r.text);
+      // Scaled up, a glyph outgrows the parent's line box; "normal" gives it the font's own ascent and descent instead,
+      // and a vertical-align shift (unlike a relative top) makes the line box room for the glyph it moves.
+      if (r.family && r.family !== FONT) Object.assign(span.style, { fontFamily: r.family, fontSize: r.k + "em", lineHeight: "normal", verticalAlign: -r.dy / r.k + "em" });
+      else if (r.letters) Object.assign(span.style, { fontFamily: SANS, fontSize: "0.42em", fontWeight: "600" });
+      kids.push(span);
+    });
+    node.replaceChildren(...kids);
+  }
+
   const $ = (id) => document.getElementById(id);
   const textEl = $("text"), outEl = $("out"), unknownEl = $("unknown"), toastEl = $("toast");
   const copyBtn = $("copy"), shareBtn = $("share"), saveLink = $("save");
@@ -697,8 +910,10 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     style: store.get("style", AUTO),
     names: store.get("names", "1") === "1",
     sentences: store.get("sentences", "1") === "1",
+    font: store.get("font", "nasin"),
   };
   if (!SIZES[state.size]) state.size = "s";
+  if (!FONTS.some((f) => f.id === state.font)) state.font = "nasin";
   if (state.style !== AUTO && !STYLES.some((s) => s.id === state.style)) state.style = AUTO;
   const savedText = store.get("text", null);
   if (savedText !== null) textEl.value = savedText;
@@ -716,9 +931,13 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     });
   }
 
-  function nameToCartouche(name) {
+  function nameSounds(name) {
     const glyphs = [];
     for (const ch of name.toLowerCase()) if (SOUND[ch]) glyphs.push(SOUND[ch]);
+    return glyphs;
+  }
+  function nameToCartouche(name) {
+    const glyphs = nameSounds(name);
     return glyphs.length ? "[" + glyphs.join("") + "]" : null;
   }
 
@@ -728,6 +947,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const LONG = new Set("a alasa anu awen kama ken kepeken lon nanpa open pi pini sona tawa wile wile1 n".split(" "));
 
   // Each segment keeps where it came from in the text (from, to) and, for a name, the name as typed, for the glyph tap below.
+  // A cartouche also keeps its words (parts), as typed between spaces or one per sound, for fonts that spell it their way.
   // Tokens: a cartouche, a long-glyph run (head word, optional space, parentheses), a reverse run ending in la, or a word.
   function parseLine(line, names, base = 0) {
     const segs = [];
@@ -741,8 +961,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const len = tok.length;
     const at = (seg, a = 0, b = len) => { seg.from = from + a; seg.to = from + b; return seg; };
     if (tok[0] === "[") {
-      const inner = tok.replace(/^\[|\]$/g, "").replace(/\s+/g, "");
-      return inner ? [at({ t: "[" + inner.toLowerCase() + "]", glyph: true })] : [];
+      const parts = tok.replace(/^\[|\]$/g, "").toLowerCase().split(/\s+/).filter(Boolean);
+      return parts.length ? [at({ t: "[" + parts.join("") + "]", glyph: true, parts })] : [];
     }
     const head = /^([A-Za-z0-9&+\-]+)\s*\(/.exec(tok), rev = /^[({][^)}]*[)}]\s*la$/.test(tok);
     if (head || rev) {
@@ -766,7 +986,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const core = tok.replace(TRAIL, "");
     if (!core) return punct ? [at({ t: punct, glyph: true })] : [];
     if (isKnown(core)) return [at({ t: core.toLowerCase() + punct, glyph: true })];
-    if (names && /^[A-Z][A-Za-z]*$/.test(core) && nameToCartouche(core)) return [at({ t: nameToCartouche(core) + punct, glyph: true, name: core })];
+    if (names && /^[A-Z][A-Za-z]*$/.test(core) && nameToCartouche(core)) return [at({ t: nameToCartouche(core) + punct, glyph: true, name: core, parts: nameSounds(core) })];
     return [at({ t: core + punct, glyph: false })];
   }
 
@@ -787,24 +1007,36 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // Measuring context; each image is drawn on its own canvas in paint().
   const ctx = document.createElement("canvas").getContext("2d");
 
-  function fontFor(seg, size) {
-    return seg.glyph ? `${size}px ${FONT}` : `600 ${Math.round(size * 0.42)}px ${SANS}`;
-  }
-
-  function layout(lines, size, maxGlyphs) {
+  function layout(lines, size, maxGlyphs, font) {
     const maxW = size * maxGlyphs;
     const gap = size * 0.3;
     const rows = [];
+    // A row is room for glyphs 0.55 em above and below its middle. A glyph in another font can reach further, like the
+    // low line of a long glyph in seli kiwen: each segment notes how far (over), and the row takes the most of it as
+    // extra room above (up) and below (down). nasin nanpa segments are not measured for this, so its images keep their spacing.
+    const reach = 0.6 * size;
+    const push = (segs, w) => {
+      let up = 0, down = 0;
+      for (const s of segs) if (s.over) { up = Math.max(up, s.over.up); down = Math.max(down, s.over.down); }
+      rows.push({ segs, w, up, down });
+    };
+    ctx.textBaseline = "middle";
     for (const segs of lines) {
       let row = [], w = 0;
       for (const seg of segs) {
-        ctx.font = fontFor(seg, size);
-        seg.w = ctx.measureText(seg.glyph ? toFont(seg.t) : seg.t).width;
+        seg.run = runFor(seg, size, font);
+        ctx.font = seg.run.font;
+        const m = ctx.measureText(seg.run.text);
+        seg.w = m.width;
+        if (seg.run.family && seg.run.family !== FONT) {
+          const i = ink(seg.run.text, seg.run.family), px = size * seg.run.k; // the glyph is drawn at size * k
+          seg.over = { up: Math.max(0, i.up * px - seg.run.dy - reach), down: Math.max(0, i.down * px + seg.run.dy - reach) };
+        } else seg.over = null;
         const add = (row.length ? gap : 0) + seg.w;
-        if (row.length && w + add > maxW) { rows.push({ segs: row, w }); row = [seg]; w = seg.w; }
+        if (row.length && w + add > maxW) { push(row, w); row = [seg]; w = seg.w; }
         else { row.push(seg); w += add; }
       }
-      rows.push({ segs: row, w });
+      push(row, w);
     }
     return { rows, gap };
   }
@@ -832,14 +1064,15 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const st = STYLES.find((s) => s.id === styleId(opts.style)) || STYLES[0];
     const size = SIZES[opts.size] || SIZES.s;
     const empty = !lines.length;
-    const { rows, gap } = layout(empty ? [[{ t: "toki", glyph: true }]] : lines, size, opts.sentences ? GLYPHS_PER_SENTENCE_LINE : GLYPHS_PER_LINE);
+    const { rows, gap } = layout(empty ? [[{ t: "toki", glyph: true }]] : lines, size, opts.sentences ? GLYPHS_PER_SENTENCE_LINE : GLYPHS_PER_LINE, opts.font);
 
     const pad = Math.round(size * 0.45);
     const lineH = Math.round(size * 1.3);
     const contentW = Math.max(size, ...rows.map((r) => r.w));
     const c = document.createElement("canvas");
     c.width = Math.ceil(contentW + pad * 2);
-    c.height = Math.ceil(rows.length * lineH - (lineH - size * 1.1) + pad * 2);
+    const extra = rows.reduce((n, r) => n + r.up + r.down, 0);
+    c.height = Math.ceil(rows.length * lineH - (lineH - size * 1.1) + pad * 2 + extra);
     const g = c.getContext("2d");
     g.fillStyle = st.bg;
     g.fillRect(0, 0, c.width, c.height);
@@ -847,32 +1080,59 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     if (empty) g.globalAlpha = 0.25;
     g.textBaseline = "middle";
     c.boxes = []; // where each segment landed, in canvas pixels, for the glyph tap
-    c.fold = { rows: rows.length, lineH, pad }; // for the Recents fold: which rows sit below it
+    // For the Recents fold: which rows sit below it. Rows count as lineH each; the extra room a row makes for a glyph
+    // that reaches past it (below) is small beside that, so the fold can land a little into such a row.
+    c.fold = { rows: rows.length, lineH, pad };
+    let shift = 0; // the extra room of the rows so far
     rows.forEach((row, i) => {
       let x = pad;
-      const y = pad + i * lineH + size * 0.55;
+      shift += row.up;
+      const y = pad + i * lineH + size * 0.55 + shift;
+      shift += row.down;
       for (const seg of row.segs) {
-        g.font = fontFor(seg, size);
-        g.fillText(seg.glyph ? toFont(seg.t) : seg.t, x, y);
-        if (!empty) c.boxes.push({ seg, x, y: y - size * 0.55, w: seg.w, h: size * 1.1, size });
+        g.font = seg.run.font;
+        g.fillText(seg.run.text, x, y + seg.run.dy);
+        const over = seg.over || { up: 0, down: 0 }; // the box follows the glyph's reach, so a tap on a low line hits
+        if (!empty) c.boxes.push({ seg, x, y: y - size * 0.55 - over.up, w: seg.w, h: size * 1.1 + over.up + over.down, size });
         x += seg.w + gap;
       }
     });
     return c;
   }
 
+  let pendingPaint = null; // a Copy or Share made while the font was on its way waits for the next paint: { promise, resolve }
   function render() {
+    // The image is drawn in the chosen font and no other. One still on its way is waited for: the preview dims, Copy and
+    // Share wait for the paint fontLoaded() makes, and a font that fails has fontFailed() go back to nasin nanpa.
+    // The dimmed image is the last paint, not this text: Save and the glyph tap are off until the new paint lands
+    // (no currentBlob, no lastPaint). The box's marks and the notice still follow the text, from segments laid out
+    // in nasin nanpa; what the chosen font cannot draw is added when it has arrived.
+    const f = fontOf(state.font);
+    if (f.url && !loaded.has(f.id)) {
+      if (failed.has(f.id)) return fontFailed(f.id);
+      currentBlob = null; outEl.classList.add("waiting"); loadFont(f.id);
+      lastPaint = null; tapped = null;
+      syncTap(paint(textEl.value, { ...state, font: "nasin" }).boxes.map((b) => b.seg));
+      if (!pendingPaint) { let resolve; const promise = new Promise((r) => { resolve = r; }); pendingPaint = { promise, resolve }; }
+      return (renderPromise = pendingPaint.promise);
+    }
+    outEl.classList.remove("waiting");
     const c = paint(textEl.value, state);
     lastPaint = c;
     syncTap(); // also sets the "Not toki pona" notice, from the segments, with the word at the caret left out
+    syncFontPick(); // the font cards follow the colors and names settings while the dialog is open
 
     renderPromise = new Promise((resolve) => c.toBlob((blob) => {
+      // A paint overtaken while its PNG was being made (another render, or a font picked that is still on its way)
+      // does not land: whoever waited for it gets the paint that replaced it.
+      if (lastPaint !== c) { resolve(renderPromise); return; }
       currentBlob = blob;
       if (currentUrl) URL.revokeObjectURL(currentUrl);
       currentUrl = URL.createObjectURL(blob);
       outEl.src = currentUrl;
       saveLink.href = currentUrl;
       resolve(blob);
+      if (pendingPaint) { pendingPaint.resolve(blob); pendingPaint = null; }
     }, "image/png"));
     return renderPromise;
   }
@@ -892,7 +1152,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   function blobNow() { return currentBlob ? Promise.resolve(currentBlob) : renderPromise; }
 
   copyBtn.addEventListener("click", async () => {
-    recordRecent();
+    // Recorded once the image is in hand, whether or not the clipboard takes it: a font still on its way may fail, and
+    // the image is then in nasin nanpa, which is what the recent should say.
+    Promise.resolve(blobNow()).then((blob) => { if (blob) recordRecent(); });
     try {
       if (!window.ClipboardItem || !navigator.clipboard?.write) throw new Error("unsupported");
       // Safari wants the promise handed over synchronously inside the tap.
@@ -907,18 +1169,23 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   if (probe && navigator.canShare && navigator.canShare({ files: [probe] })) {
     shareBtn.hidden = false;
     shareBtn.addEventListener("click", async () => {
+      const waited = !currentBlob; // the font was on its way: by the time the image is there, the tap may be too old to share on
       try {
         const blob = await blobNow();
+        // Taken once the image is in hand (a font on its way may have failed, and the image gone back to nasin nanpa)
+        // and before the share sheet opens: a setting changed while it is open changes the preview, not the image sent.
+        const entry = recentNow();
         await navigator.share({ files: [new File([blob], "sitelen-pona.png", { type: "image/png" })] });
-        recordRecent();
+        recordRecent(entry);
       } catch (e) {
         if (e && e.name === "AbortError") return;
-        toast("Sharing isn't available here. Use Copy instead.");
+        toast(waited && e && e.name === "NotAllowedError" ? "The image is ready. Tap Share again." : "Sharing isn't available here. Use Copy instead.");
       }
     });
   }
   if (!window.__IS_ARTIFACT__) saveLink.hidden = false;
-  saveLink.addEventListener("click", () => recordRecent());
+  // Nothing to save before the first paint, or while the chosen font is on its way: the link still holds the last image.
+  saveLink.addEventListener("click", (e) => { if (!currentBlob) { e.preventDefault(); return; } recordRecent(); });
 
   // ---------- options ----------
   const sizeGroup = $("size");
@@ -969,7 +1236,81 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // it (Escape is the dialog's own cancel), and the dialog hands focus back to the chip. The card fills the dialog, so a
   // tap on the dialog itself is the scrim.
   const optsEl = $("opts"), optsBtn = $("opts-btn");
-  optsBtn.addEventListener("click", () => optsEl.showModal());
+  optsBtn.addEventListener("click", () => { optsEl.showModal(); syncFontPick(); for (const f of FONTS) loadFont(f.id); });
+
+  // Font: a card per font, each drawing the first few words of the message in it, so the three can be compared.
+  // As many words as fit the card's shape, at least one. The cards are drawn while the dialog is open, and again as
+  // each font arrives.
+  const fontGroup = $("font"), fontImgs = new Map();
+  for (const f of FONTS) {
+    const img = el("img", { alt: "" });
+    fontImgs.set(f.id, img);
+    fontGroup.append(el("button", { type: "button", "data-v": f.id, "aria-pressed": "false" }, img, el("span", {}, f.name), el("small", {}, "Couldn't load")));
+  }
+  function syncFont() {
+    for (const b of fontGroup.children) {
+      b.setAttribute("aria-pressed", String(b.dataset.v === state.font));
+      b.toggleAttribute("data-failed", failed.has(b.dataset.v));
+    }
+  }
+  function syncFontPick() {
+    if (!optsEl.open || !fontsReady) return;
+    // Cut at segment ends, not at spaces: a cartouche or a long glyph with spaces in it, [mama ala], stays whole.
+    const line = textEl.value.split("\n").find((l) => parseLine(l, state.names).length) || "toki pona li pona";
+    const ends = parseLine(line, state.names), o = { ...state, size: "s", sentences: true, font: "nasin" };
+    const first = (n) => line.slice(ends[0].from, ends[n - 1].to);
+    let n = 1;
+    while (n < Math.min(ends.length, 5)) {
+      const c = paint(first(n + 1), o);
+      if (c.width / c.height > 2.6) break;
+      n++;
+    }
+    const sample = first(n);
+    // A card shows its own font, and nothing until that has loaded (the dialog asks for every font when it opens).
+    for (const f of FONTS) {
+      const img = fontImgs.get(f.id);
+      if (!f.url || loaded.has(f.id)) img.src = paint(sample, { ...o, font: f.id }).toDataURL("image/png");
+      else img.removeAttribute("src");
+    }
+  }
+  let comeBack = null; // the stored pick, asked for again after it failed: it is chosen again when it arrives
+  function setFont(id) { comeBack = null; state.font = id; store.set("font", id); syncFont(); if (sheetBuilt) syncSheetGlyphs(); }
+  fontGroup.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    failed.delete(b.dataset.v); // picking a font again is how to ask for it again
+    setFont(b.dataset.v); loadFont(state.font); render();
+  });
+  // A font has arrived: redraw whatever shows it.
+  function fontLoaded(id) {
+    if (id === comeBack) { comeBack = null; state.font = id; syncFont(); }
+    if (!fontsReady) return;
+    if (id === state.font) { render(); if (sheetBuilt) syncSheetGlyphs(); } // render() redraws the font cards too
+    else syncFontPick();
+    if (recents.some((r) => settingsOf(r).font === id)) renderShelf();
+  }
+  // A font did not arrive: its card says so. Nothing can be drawn in it, so when it is the chosen font the choice goes
+  // back to nasin nanpa, with a toast; the stored pick stays, and is tried again next time or when the connection
+  // comes back.
+  function fontFailed(id) {
+    const chosen = id === state.font;
+    if (chosen) {
+      state.font = "nasin";
+      toast(fontOf(id).name + " couldn't load. Back to nasin nanpa.");
+      if (sheetBuilt) syncSheetGlyphs();
+    }
+    syncFont();
+    if (fontsReady && recents.some((r) => settingsOf(r).font === id)) renderShelf(); // their cards say it couldn't load
+    return chosen && fontsReady ? render() : renderPromise;
+  }
+  // Back online: ask again for the fonts that something shows, and for the stored pick if it failed. The pick is the
+  // chosen font again once it arrives; picking another font in the meantime (setFont) calls that off.
+  addEventListener("online", () => {
+    const again = [...failed], want = store.get("font", "nasin");
+    failed.clear(); syncFont();
+    if (want !== state.font && again.includes(want)) comeBack = want;
+    for (const id of again) if (id === want || recents.some((r) => settingsOf(r).font === id)) loadFont(id);
+    if (again.length) renderShelf(); // the cards that said a font couldn't load say it is loading again
+  });
   $("opts-done").addEventListener("click", () => optsEl.close());
   optsEl.addEventListener("click", (e) => { if (e.target === optsEl) optsEl.close(); });
 
@@ -1006,9 +1347,13 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   darkMedia.addEventListener("change", syncTheme);
   syncTheme();
 
-  syncSize(); syncStyle();
-  function boot() { fontsReady = true; render(); renderShelf(); }
-  document.fonts.load(`64px ${FONT}`, "toki").then(boot, boot);
+  syncSize(); syncStyle(); syncFont();
+  function boot() { if (fontsReady) return; fontsReady = true; render(); renderShelf(); }
+  // The first paint waits for nasin nanpa, which the page itself needs. The chosen font gets a moment to arrive before
+  // the rest shows; past that, the shelf, the box's marks and the notice go ahead while render() keeps waiting for it.
+  document.fonts.load(`64px ${FONT}`, "toki").catch(() => {})
+    .then(() => Promise.race([loadFont(state.font), new Promise((r) => setTimeout(r, 1500))]))
+    .then(boot, boot);
 
   // ---------- recents: what you sent, as you sent it ----------
   // Copy, Share and Save count as sending. Each entry keeps the text and the four settings, never the PNG; the image
@@ -1036,14 +1381,21 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     style: STYLES.some((s) => s.id === r.style) ? r.style : "night",
     names: r.names !== false,
     sentences: r.sentences !== false,
+    font: FONTS.some((f) => f.id === r.font) ? r.font : "nasin",
   });
 
-  function recordRecent(entry) {
-    const e = entry || { text: textEl.value.trim(), size: state.size, style: styleId(state.style), names: state.names, sentences: state.sentences };
+  // The message and settings the preview holds now, as a recent. The image is only ever in the chosen font (render()
+  // waits for one on its way, and a failed one has gone back to nasin nanpa), so the font is the setting.
+  function recentNow() {
+    return { text: textEl.value.trim(), size: state.size, style: styleId(state.style), names: state.names, sentences: state.sentences, font: state.font };
+  }
+  function recordRecent(e = recentNow()) {
+    // A recent copied again (copyRecent) comes with its own font and keeps it, even while that font is still loading;
+    // the thumbnail catches up when it arrives.
     if (!e.text) return;
     const i = recents.findIndex((r) => r.text === e.text);
     if (i >= 0) recents.splice(i, 1);
-    recents.unshift({ text: e.text, size: e.size, style: e.style, names: e.names, sentences: e.sentences, at: Date.now() });
+    recents.unshift({ text: e.text, size: e.size, style: e.style, names: e.names, sentences: e.sentences, font: e.font, at: Date.now() });
     if (recents.length > RECENTS_MAX) recents.length = RECENTS_MAX;
     saveRecents();
     renderShelf();
@@ -1055,7 +1407,11 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 
   const thumbs = new Map();
   function thumbOf(r) {
-    const o = settingsOf(r), key = JSON.stringify([r.text, o]);
+    // A recent is drawn in its own font. Until that has loaded (the shelf redraws when it does), or when it could not
+    // be, there is no thumbnail (null); the card's text line stands, and the card is not folded.
+    const o = settingsOf(r), f = fontOf(o.font);
+    if (f.url && !loaded.has(f.id)) { loadFont(f.id); return null; }
+    const key = JSON.stringify([r.text, o]);
     if (!thumbs.has(key)) {
       if (thumbs.size > 2 * RECENTS_MAX) thumbs.clear();
       const c = paint(r.text, o);
@@ -1145,15 +1501,19 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
           el("span", { class: "card-time" }, timeAgo(r.at)),
           copy, del);
       }
-      const th = thumbOf(r);
+      // No thumbnail: the note's font is on its way or could not load. The button then holds a line saying which, so it
+      // keeps a size to tap; opening the note asks for the font again (openRecent).
+      const th = thumbOf(r), rf = fontOf(settingsOf(r).font);
+      const face = th ? el("img", { src: th.url, alt: "" })
+        : el("span", { class: "card-wait" }, failed.has(rf.id) ? rf.name + " couldn't load. Tap to try again." : "Loading " + rf.name + "…");
       const more = el("button", { class: "card-more", type: "button", "aria-expanded": "false", onclick: () => {
         if (unfolded.has(r.text)) unfolded.delete(r.text); else unfolded.add(r.text);
         foldCards();
       } });
       const win = el("div", { class: "card-win" },
-        el("div", { class: "card-clip" }, el("button", { class: "card-img", type: "button", "aria-label": "Open: " + firstLine(r.text), onclick: () => leaveNote(() => openRecent(r), r) }, el("img", { src: th.url, alt: "" }))),
+        el("div", { class: "card-clip" }, el("button", { class: "card-img", type: "button", "aria-label": "Open: " + firstLine(r.text), onclick: () => leaveNote(() => openRecent(r), r) }, face)),
         more);
-      const card = el("article", { class: "card" }, win, meta);
+      const card = el("article", { class: th ? "card" : "card blank" }, win, meta);
       cards.push([card, r, th, more]);
       shelfList.append(card);
     }
@@ -1173,6 +1533,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const w = cards.length ? cards[0][0].clientWidth - 24 : 0; // the card's 10px padding and the image's 2px frame, each side
     if (w <= 0) return; // no layout yet
     for (const [card, r, th, more] of cards) {
+      if (!th) { card.classList.remove("tall", "open"); continue; } // its font has not loaded yet: no image to fold
       const shown = Math.min(w, th.w), scale = shown / th.w, h = th.h * scale;
       const lineH = th.lineH * scale, pad = th.pad * scale;
       const fold = Math.max(FOLD, pad + 2 * lineH), fit = Math.floor((fold - pad) / lineH);
@@ -1214,7 +1575,14 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     askEl.close();
     if (!then) return;
     if (save) {
-      recordRecent();
+      // Saved at once, so the note being opened does not wait. The chosen font may still be on its way (the preview is
+      // dimmed); if it then fails, the image would have gone back to nasin nanpa, so the saved note does too.
+      const e = recentNow(), f = fontOf(e.font);
+      recordRecent(e);
+      if (f.url && !loaded.has(f.id)) loadFont(f.id).then(() => {
+        const kept = failed.has(f.id) && recents.find((x) => x.text === e.text && x.font === f.id);
+        if (kept) { kept.font = "nasin"; saveRecents(); renderShelf(); }
+      });
       // A full list drops its oldest note to make room. When that is the note being opened, the one before it goes instead.
       if (r && !recents.includes(r)) { recents[recents.length - 1] = r; saveRecents(); renderShelf(); }
     }
@@ -1233,7 +1601,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     state.size = o.size; state.names = o.names; state.sentences = o.sentences;
     store.set("size", state.size);
     store.set("names", state.names ? "1" : "0"); store.set("sentences", state.sentences ? "1" : "0");
-    setStyle(o.style);
+    failed.delete(o.font); // opening it asks for its font again; render() waits for it
+    setStyle(o.style); setFont(o.font);
     syncSize(); namesEl.checked = state.names; sentencesEl.checked = state.sentences;
     render(); syncActive();
     if (!wide.matches) setShelf(false);
@@ -1252,17 +1621,22 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     textEl.focus();
   }
   async function copyRecent(r) {
-    const o = settingsOf(r);
+    const o = settingsOf(r), f = fontOf(o.font), noFont = () => f.url && !loaded.has(f.id);
+    let fontGone = false; // the font was waited for and did not come; a font merely still loading is not that
+    if (f.url && failed.has(f.id)) { toast(f.name + " couldn't load, so this image can't be made right now."); return; }
     try {
       if (!window.ClipboardItem || !navigator.clipboard?.write) throw new Error("unsupported");
-      // Safari wants the promise handed over synchronously inside the tap.
-      const png = new Promise((resolve) => paint(r.text, o).toBlob(resolve, "image/png"));
+      // Safari wants the promise handed over synchronously inside the tap; the recent's font is waited for inside it.
+      const png = loadFont(o.font).then(() => {
+        if (noFont()) { fontGone = true; throw new Error("font"); }
+        return new Promise((resolve) => paint(r.text, o).toBlob(resolve, "image/png"));
+      });
       await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
       toast("Copied. Paste it in your chat.");
     } catch {
-      toast("Copying isn't allowed here. Open it, then press and hold the image.");
+      toast(fontGone ? f.name + " couldn't load, so this image can't be made right now." : "Copying isn't allowed here. Open it, then press and hold the image.");
     }
-    recordRecent({ text: r.text, ...o });
+    if (!fontGone) recordRecent({ text: r.text, ...o });
   }
 
   let shelfOpen = false;
@@ -1292,7 +1666,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 
   // ---------- recents on another device: a link that carries them ----------
   // "Export" packs the list (text, settings and time of each entry, never the images) into the
-  // fragment of a link to this page: a version digit, then the JSON rows deflated and base64url-encoded. A fragment
+  // fragment of a link to this page: a version digit, then the JSON rows deflated and base64url-encoded. The font is
+  // the last column, added after the first links went out: a row without it is a nasin nanpa note. A fragment
   // never leaves the browser. Opening the link here, or pasting it into the field under Recents, offers to keep both
   // lists or to replace this one. The paste field matters on iOS: a tapped link opens in Safari, whose storage the
   // Home Screen app does not share, so there the link has to be carried over by hand.
@@ -1302,7 +1677,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   };
   const through = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
   async function packRecents(list) {
-    const rows = list.map((r) => { const o = settingsOf(r); return [r.text, o.size, o.style, o.names ? 1 : 0, o.sentences ? 1 : 0, r.at]; });
+    const rows = list.map((r) => { const o = settingsOf(r); return [r.text, o.size, o.style, o.names ? 1 : 0, o.sentences ? 1 : 0, r.at, o.font]; });
     const bytes = new TextEncoder().encode(JSON.stringify(rows));
     if (typeof CompressionStream === "function") return "1" + b64u.enc(await through(bytes, new CompressionStream("deflate")));
     return "0" + b64u.enc(bytes);
@@ -1318,7 +1693,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const out = [];
     for (const t of rows) {
       if (!Array.isArray(t) || typeof t[0] !== "string" || !t[0].trim() || typeof t[5] !== "number") continue;
-      out.push({ text: t[0].slice(0, 4000), ...settingsOf({ size: t[1], style: t[2], names: t[3] !== 0, sentences: t[4] !== 0 }), at: t[5] });
+      out.push({ text: t[0].slice(0, 4000), ...settingsOf({ size: t[1], style: t[2], names: t[3] !== 0, sentences: t[4] !== 0, font: t[6] }), at: t[5] });
     }
     return out.slice(0, RECENTS_MAX);
   }
@@ -1520,9 +1895,29 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   }
   undoBtn.addEventListener("click", () => { const u = undo.pop(); if (u) putText(u.value, u.sel); });
 
+  // A tile's glyph. It keeps its text, and syncSheetGlyphs draws it in the chosen font once the sheet is built, and
+  // again when the font changes.
+  function glyphSpan(text) {
+    return el("span", { class: "wt-g", "aria-hidden": "true", "data-g": text });
+  }
+  // Whether the chosen font draws a text. Until the font has loaded nothing is known, so every tile stays, blank.
+  function fits(text) {
+    const f = fontOf(state.font);
+    if (!f.url || !loaded.has(f.id)) return true;
+    return parseLine(text, true).every((s) => !s.glyph || spell(s, f) != null);
+  }
+  // The sheet shows only what the chosen font draws: a word it lacks, an alternate or a mark it has no glyph for is
+  // left out rather than shown as letters.
+  function syncSheetGlyphs() {
+    for (const g of sheetBody.querySelectorAll(".wt-g[data-g]")) {
+      setGlyphs(g, g.dataset.g);
+      g.parentNode.classList.toggle("nofit", !fits(g.dataset.g));
+    }
+    filterSheet();
+  }
   function wordTile(word, gloss, alt) {
     const t = el("button", { class: "wt" + (alt ? " alt" : ""), type: "button", title: word + ": " + gloss, onclick: () => tap(t, word, "word") },
-      el("span", { class: "wt-g", "aria-hidden": "true" }, toFont(word)));
+      glyphSpan(word));
     const w = el("span", { class: "wt-w" });
     if (alt) w.append(word.slice(0, -1), el("b", {}, word.slice(-1))); else w.textContent = word;
     t.append(w, el("span", { class: "wt-m" }, gloss));
@@ -1531,7 +1926,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   }
   function markTile(mark, gloss, sample, kind) {
     const t = el(kind ? "button" : "div", { class: "wt mk" + (kind ? "" : " ro"), title: mark + ": " + gloss },
-      el("span", { class: "wt-g", "aria-hidden": "true" }, toFont(sample)), el("span", { class: "wt-w" }, mark), el("span", { class: "wt-m" }, gloss));
+      glyphSpan(sample), el("span", { class: "wt-w" }, mark), el("span", { class: "wt-m" }, gloss));
     if (kind) { t.type = "button"; t.addEventListener("click", () => tap(t, mark, kind)); }
     if (kind === "cartouche") cartoucheTile = t;
     if (kind === "long") longTile = t;
@@ -1554,14 +1949,19 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     frag.append(el("p", { class: "sheet-empty", id: "sheet-none", hidden: "" }, "No word matches. Try an English meaning, like “eat”."));
     sheetBody.append(frag);
     sheetBuilt = true;
+    syncSheetGlyphs();
   }
-  // Search by Latin word or English meaning; a group hides when none of its tiles match.
+  // Search by Latin word or English meaning, among the tiles the font draws; a group hides when none of its tiles show.
   function filterSheet() {
+    if (!sheetBuilt) return;
     const q = sheetQ.value.trim().toLowerCase();
     let shown = 0;
     for (const sec of sheetBody.querySelectorAll(".wg")) {
       let n = 0;
-      for (const t of sec.querySelectorAll(".wt")) { const hit = !q || t.dataset.q.includes(q); t.hidden = !hit; if (hit) n++; }
+      for (const t of sec.querySelectorAll(".wt")) {
+        const hit = !t.classList.contains("nofit") && (!q || t.dataset.q.includes(q));
+        t.hidden = !hit; if (hit) n++;
+      }
       sec.hidden = !n; shown += n;
     }
     $("sheet-none").hidden = shown > 0;
@@ -1657,8 +2057,14 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const bare = (t) => t.replace(TRAIL, "");
   function gloss(seg) {
     if (!seg.glyph) return "not toki pona, drawn as letters";
-    if (seg.name) return "a name, one glyph per sound: " + [...seg.name.toLowerCase()].map((ch) => SOUND[ch]).filter(Boolean).join(" ");
-    if (seg.long) return "a long glyph: " + seg.long.head + (seg.long.rev ? " stretches back under " : " stretches under ") + seg.long.words;
+    if (seg.run.letters) return fontOf(state.font).name + " can't draw this, so it is shown as letters";
+    if (seg.name) return "a name, one glyph per sound: " + nameSounds(seg.name).join(" ");
+    if (seg.long) {
+      // seg.run is the paint's. A long glyph the chosen font drew itself, but has no line for, stands as its words.
+      const L = seg.long, f = fontOf(state.font), plain = seg.run.family !== FONT && f.lined && !f.lined(L);
+      if (plain) return "a long glyph, drawn as its words here: " + f.name + " has no line for " + (L.rev ? "la" : L.head);
+      return "a long glyph: " + L.head + (L.rev ? " stretches back under " : " stretches under ") + L.words;
+    }
     if (seg.t[0] === "[") return "a cartouche";
     if (!bare(seg.t)) return seg.t.includes(":") ? "a colon" : "ends the sentence, so a new line starts";
     return bare(seg.t).split(/[&+\-]/).map((p) => (MEANING.get(p) || []).join(" · ")).filter(Boolean).join(" + ");
@@ -1683,13 +2089,13 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 
   let segs = [], words = [], mirrorText = "", tapped = null; // tapped: the segment's index, and the text it was tapped in
   // After each paint: the segments the preview now shows, the mirror rebuilt around them, and the ring kept or dropped.
-  function syncTap() {
-    segs = lastPaint.boxes.map((b) => b.seg);
+  function syncTap(now = lastPaint.boxes.map((b) => b.seg)) {
+    segs = now;
     const text = textEl.value, frag = document.createDocumentFragment();
     let i = 0;
     segs.forEach((s, n) => {
       if (s.from > i) frag.append(text.slice(i, s.from));
-      frag.append(el("span", { class: s.glyph ? "w" : "w plain", "data-i": n }, text.slice(i = s.from, i = s.to)));
+      frag.append(el("span", { class: !s.glyph ? "w plain" : s.run.letters ? "w lacks" : "w", "data-i": n }, text.slice(i = s.from, i = s.to)));
     });
     frag.append(text.slice(i), "\u200b");
     mirrorEl.replaceChildren(frag);
@@ -1711,12 +2117,16 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const typing = (n) => segs[n].from <= at && at <= segs[n].to;
     words.forEach((w, n) => w.classList.toggle("typing", typing(n)));
     const plain = [...new Set(segs.filter((s, n) => !s.glyph && !typing(n)).map((s) => bare(s.t)))].join(", ");
-    if (plain === noticed) return;
-    noticed = plain;
-    if (plain) {
-      const b = document.createElement("b");
-      b.textContent = plain;
-      unknownEl.replaceChildren("Not toki pona, shown as plain letters: ", b, ". Check the ", sheetLink, ".");
+    const lacks = [...new Set(segs.filter((s, n) => s.run.letters && !typing(n)).map((s) => (s.t[0] === "[" ? cartLetters(s) : s.long ? lettersOf(s) : bare(s.t))))].join(", ");
+    const key = state.font + "\n" + plain + "\n" + lacks; // the sentence names the font, so the font is part of the key
+    if (key === noticed) return;
+    noticed = key;
+    if (plain || lacks) {
+      const bold = (t) => { const b = document.createElement("b"); b.textContent = t; return b; };
+      unknownEl.replaceChildren(
+        ...(plain ? ["Not toki pona, shown as plain letters: ", bold(plain), ". "] : []),
+        ...(lacks ? [fontOf(state.font).name + " can't draw ", bold(lacks), ", shown as letters. "] : []),
+        "Check the ", sheetLink, ".");
       unknownEl.hidden = false;
     } else unknownEl.hidden = true;
   }
@@ -1764,8 +2174,10 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     // The bubble: the glyph as the image draws it, and the word as it is drawn, or as typed for a name, a cartouche or
     // plain letters. TRAIL would strip a cartouche's closing bracket, so that one is taken whole.
     const raw = textEl.value.slice(s.from, s.to), typed = s.t[0] === "[" || s.long ? raw : bare(raw.replace(LEAD, ""));
+    const glyph = el("span", { class: "wpop-glyph" });
+    setGlyphs(glyph, s.t, [s]);
     popEl.replaceChildren(
-      ...(s.glyph ? [el("span", { class: "wpop-glyph" }, toFont(s.t))] : []),
+      ...(s.glyph ? [glyph] : []),
       el("span", { class: "wpop-word" }, s.glyph && !s.name && !s.long && s.t[0] !== "[" ? bare(s.t) || s.t : typed),
       el("span", { class: "wpop-meaning" }, gloss(s)));
     popEl.className = "wpop show" + (s.t[0] === "[" || s.long || !s.glyph ? " wide" : "");
