@@ -679,7 +679,21 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       const k = ALT_WORDS.find((a) => w.endsWith(a));
       if (!k || +d > ALT[k] || k === "jaki" || k === "ko") return m;
       return w + (k === "ni" ? ARROW[d - 1] : k === "a" ? +d + 1 : 2);
-    }).replace(/\?!|!\?/g, "\u{F1900}\uFE04"); // a by its code point plus the selector of its fifth alternate, the old ?! glyph
+    })
+      // a by its code point plus the selector of its fifth alternate, the old ?! glyph. The non-joiner in front keeps
+      // an a before it (a?!) from pairing with this one into the doubled a, which would swallow the selector.
+      .replace(/\?!|!\?/g, "\u200C\u{F1900}\uFE04")
+      // nasin nanpa 4 stacked mi, ona and sina over the next word for &. Version 5 sets them side by side, a join that
+      // has no form with kijetesantakalu, so these three go to the font as the stacked join and stay one glyph.
+      .replace(/(^|[^a-z])(mi|ona|sina)&kijetesantakalu(?![a-z0-9&+\-])/g, "$1$2-kijetesantakalu");
+  }
+  // A glyph segment as nasin nanpa gets it. A cartouche holds its words run together, and the font takes the longest
+  // word it finds: [weka ma] would draw as wekama, [kon weka] as konwe and two letters. A non-joiner between the words
+  // as they were typed (or the sounds of a name) keeps them apart, at no width.
+  function nasinText(seg) {
+    const end = seg.t.indexOf("]");
+    if (seg.t[0] !== "[" || !seg.parts || seg.parts.join("") !== seg.t.slice(1, end)) return toFont(seg.t);
+    return toFont("[" + seg.parts.join("\u200C") + seg.t.slice(end));
   }
 
   // One glyph per sound for names in a cartouche. Letters outside toki pona use the closest sound.
@@ -865,7 +879,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const lettersOf = (seg) => (seg.long ? (seg.long.rev ? "(" + seg.long.words + ") la" : seg.long.head + "(" + seg.long.words + ")")
     : seg.t[0] === "[" ? cartLetters(seg) + seg.t.slice(seg.t.indexOf("]") + 1) : seg.t);
   function runFor(seg, size, id) {
-    const f = fontOf(id), text = !seg.glyph ? null : !f.url ? toFont(seg.t) : loaded.has(f.id) ? spell(seg, f) : null;
+    const f = fontOf(id), text = !seg.glyph ? null : !f.url ? nasinText(seg) : loaded.has(f.id) ? spell(seg, f) : null;
     if (text == null) return { text: lettersOf(seg), font: `600 ${Math.round(size * 0.42)}px ${SANS}`, dy: 0, letters: seg.glyph };
     if (!f.url) return { text, font: `${size}px ${FONT}`, dy: 0, family: FONT, k: 1 };
     const { k, dy } = fit[f.id];
@@ -875,7 +889,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // nasin nanpa gets the text as toFont() spells it; another font gets one span per segment, spelled, scaled and shifted, and
   // shows nothing until it has loaded.
   function setGlyphs(node, str, segs) {
-    if (state.font === "nasin") { node.textContent = toFont(str); return; }
+    if (state.font === "nasin") { node.textContent = segs ? segs.map(nasinText).join(" ") : toFont(str); return; }
     if (!loaded.has(state.font)) { node.replaceChildren(); return; }
     const kids = [];
     (segs || parseLine(str, true)).forEach((s, i) => {
