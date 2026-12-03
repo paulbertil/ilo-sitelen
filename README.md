@@ -61,4 +61,4 @@ node scripts/test-place.mjs
 
 Glyphs come from the [nasin nanpa](https://github.com/ETBCOR/nasin-nanpa) font by jan Itan, MIT licensed The embedded copy is release 5.0.0-beta.3, converted to woff2 and otherwise untouched.
 
-Word meanings in the cheat sheet follow Sonja Lang's public-domain dictionary in *Toki Pona: The Language of Good* (2014) and her word data at [tokipona.org/nimi_pu.txt](https://tokipona.org/nimi_pu.txt) and [tokipona.org/nimi_pi_pu_ala.txt](https://tokipona.org/nimi_pi_pu_ala.txt). Which words count as rare follows [lipu Linku](https://linku.la)'s 2026 word survey.
+Word meanings in the cheat sheet follow Sonja Lang's public-domain dictionary in *Toki Pona: The Language of Good* (2014) and her word data at [tokipona.org/nimi_pu.txt](https://tokipona.org/nimi_pu.txt) and [tokipona.org/nimi_pi_pu_ala.txt](https://tokipona.org/nimi_pi_pu_ala.txt). Which words count as rare follows [lipu Linku](https://linku.la)'s 2026 word survey. The Very rare group (the words nasin nanpa 5 added) is glossed after [lipu Linku](https://linku.la)'s dictionary, CC BY-SA 4.0.

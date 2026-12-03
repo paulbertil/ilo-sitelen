@@ -584,7 +584,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     <div class="sheet-preview" id="sheet-preview"><img id="sheet-img" alt="Your message so far"></div>
   </div>
   <div class="sheet-body" id="sheet-body"></div>
-  <p class="sheet-foot">Word meanings follow Sonja Lang's public-domain dictionary in Toki Pona: The Language of Good (2014) and her word data at tokipona.org/nimi_pu.txt and tokipona.org/nimi_pi_pu_ala.txt. Which words count as rare follows lipu Linku's 2026 word survey (linku.la).</p>
+  <p class="sheet-foot">Word meanings follow Sonja Lang's public-domain dictionary in Toki Pona: The Language of Good (2014) and her word data at tokipona.org/nimi_pu.txt and tokipona.org/nimi_pi_pu_ala.txt. Which words count as rare follows lipu Linku's 2026 word survey (linku.la), and the very rare words are glossed after lipu Linku's dictionary (CC BY-SA 4.0).</p>
 </section>
 <dialog class="opts" id="opts" aria-labelledby="opts-title">
 <div class="opts-card">
@@ -1396,7 +1396,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 
   // ---------- cheat sheet: every word the app draws, as a tappable glyph tile ----------
   // Groups, order and glosses are hand-curated, not derived from WORDS at run time: five function groups, ten themes,
-  // Rare, then the app's own marks. A word with an everyday meaning repeats in a theme group with that sense; a word
+  // Rare, Very rare (the words nasin nanpa 5 added, glossed after lipu Linku), then the app's own marks. A word with an everyday meaning repeats in a theme group with that sense; a word
   // with a second glyph in nasin nanpa gets a dashed tile with the exact text to type. Meanings follow Sonja Lang's
   // public-domain dictionary and her word data at tokipona.org (credit line in the sheet's foot and the README).
   const SHEET = [
@@ -1416,6 +1416,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     ["Qualities", "th", [["pona", "good"], ["ike", "bad"], ["suli", "big, important"], ["lili", "small, little"], ["mute", "many, much; very", [["mute1", "four hands"]]], ["ale", "all, every"], ["sama", "same, similar"], ["ante", "different, other"], ["sin", "new"], ["wawa", "strong"], ["lon", "real, true"], ["nasa", "strange, silly"], ["jaki", "dirty, gross"], ["suwi", "sweet, cute"], ["lete", "cold"], ["musi", "fun, play"], ["moli", "dead, death"], ["pakala", "broken, mistake"], ["monsuta", "scary, fear"]]],
     ["Actions", "th", [["toki", "speak, talk; language"], ["pali", "do, make, work"], ["pana", "give, send", [["pana1", "rays only"]]], ["jo", "have, hold"], ["wile", "want, need", [["wile1", "pilin flipped"]]], ["sona", "know; knowledge"], ["olin", "love", [["olin1", "with rays"]]], ["tawa", "go, move"], ["kama", "come, arrive"], ["awen", "stay, wait; keep"], ["open", "open, start"], ["pini", "end, finish"], ["kepeken", "use"], ["lape", "sleep, rest"], ["utala", "fight"], ["kipisi", "cut, split"], ["alasa", "hunt, search"], ["kalama", "sound, noise"], ["unpa", "sex"]]],
     ["Rare", "th", [["pu", "the toki pona book"], ["ku", "the toki pona dictionary"], ["lanpan", "take, seize", [["lanpan1", "pana flipped"]]], ["majuna", "old, aged"], ["meso", "medium, average"], ["epiku", "epic, awesome"], ["jasima", "mirror, reflect"], ["oko", "eye"], ["kokosila", "not using toki pona"], ["powe", "fake, pretend"], ["apeja", "shame, guilt"], ["pake", "stop, block"], ["linluwi", "network, internet"], ["su", "the su story books"], ["te", "opens a quote"], ["to", "closes a quote"], ["kiki", "spiky, pointy"], ["wa", "wow, awe"]]],
+    ["Very rare", "th", [["isipin", "think, ponder"], ["taki", "sticky; attach"], ["konwe", "living thing; alive"], ["pika", "electric; lightning"], ["usawi", "magic"], ["puwa", "fluffy, soft"], ["jami", "yummy"], ["mulapisu", "pizza"], ["peto", "cry, tears; sad"], ["eliki", "trial; bittersweet"], ["unu", "purple"], ["kapesi", "brown, grey"], ["san", "three"], ["po", "four"], ["soto", "left side"], ["teje", "right side"], ["misa", "rodent, rabbit"], ["nja", "meow"], ["jonke", "goose; honk"], ["sutopatikuna", "platypus"], ["wasoweli", "part bird, part beast"], ["melome", "lesbian, sapphic"], ["mijomi", "gay, achillean"], ["kamalawala", "anarchy, revolt"], ["oke", "okay"], ["kulijo", "cool, fine"], ["omekapo", "goodbye"], ["wekama", "leave and come back"], ["nimisin", "new word, non-pu word"], ["penpo", "in toki pona only"], ["wuwojiti", "use a banned syllable"], ["pakola", "pakala, misspelt"], ["ojuta", "joke word, from o uta"], ["yupekosi", "revise for the worse"]]],
   ];
   // The app's notation: the mark, its meaning, a sample the font draws, and how a tap lands (null: read-only).
   const MARKS = [
