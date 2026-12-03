@@ -197,9 +197,9 @@ textarea::placeholder { color: var(--muted); opacity: 0.7; }
   border: var(--bw) solid var(--line); border-radius: 14px;
   -webkit-touch-callout: default;
 }
-/* Tap a glyph in the preview to find its word: the glyph and the word get the same ochre ring, and a bubble over the word
-   shows the glyph, the word and its meaning. The image sits in a wrap so the ring can be laid over it; the overlay lets
-   taps and the long press through to the image. */
+/* Tap a glyph in the preview to find its word: the glyph and the word get the same ochre ring, and a bubble above the
+   glyph shows it big with the word and its meaning. The image sits in a wrap so the ring can be laid over it; the overlay
+   lets taps and the long press through to the image. */
 .out-wrap { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
 #out.waiting { opacity: 0.4; } /* the chosen font is on its way; the last image stands dimmed until it arrives */
 .out-ring { position: absolute; inset: var(--bw); pointer-events: none; }
@@ -213,7 +213,8 @@ textarea::placeholder { color: var(--muted); opacity: 0.7; }
 /* A word outside toki pona gets a dashed red underline, except the one still being typed at the caret. */
 .mirror .plain:not(.typing) { text-decoration: underline; text-decoration-style: dashed; text-decoration-color: var(--danger); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .mirror .lacks:not(.typing) { text-decoration: underline; text-decoration-style: dotted; text-decoration-color: var(--muted); text-decoration-thickness: 2px; text-underline-offset: 4px; }
-/* The bubble: the glyph big, the word and its meaning beside it; a cartouche is wide, so it goes on top instead. */
+/* The bubble above the tapped glyph, placed by showTap: the glyph big, the word and its meaning beside it; a cartouche
+   is wide, so it goes on top instead. It is let through to the image, so a tap on it lands on the glyph under it. */
 .wpop { position: absolute; z-index: 6; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; background: var(--bg); color: var(--fg); border: var(--bw) solid var(--line); border-radius: 16px; padding: 8px 14px 8px 10px; max-width: 280px; pointer-events: none; opacity: 0; transition: opacity .12s; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
 .wpop.show { opacity: 1; }
 .wpop.wide { grid-template-columns: minmax(0, 1fr); row-gap: 2px; max-width: 100%; }
@@ -259,6 +260,12 @@ button:active, .btn:active { transform: scale(0.98); }
 .opts-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .opts-bar h2 { margin: 0; flex: 1; font: 700 1.15rem/1 var(--font); }
 .opts-bar .btn { padding: 8px 14px; font-size: 0.9rem; }
+/* The question before a note that is not in Recents is swapped for another: the same card, with two answers. */
+.ask-card { display: grid; gap: 6px; padding: 18px 16px 16px; }
+.ask-card h2 { margin: 0; font: 700 1.15rem/1.2 var(--font); }
+.ask-card p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.ask-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ask-acts button { padding: 10px 16px; font-size: 0.9rem; }
 /* A row: the glyph at the left across both lines of text, the name over the help, and the switch at the right. Size and
    Colors put their control on a third line across the row. A Names or Lines row is a label, so a tap anywhere flips it. */
 .setting {
@@ -369,6 +376,26 @@ body.shelf-open .shelf { transform: none; visibility: visible; transition: trans
 .card-del:hover { color: var(--danger); }
 .card-act { padding: 6px 11px; font-size: 0.82rem; border-radius: 8px; flex: none; }
 .card-act.danger { color: var(--danger); border-color: var(--danger); }
+/* A long note is folded: the image is cut off straight at --fold (set on each card by the script, FOLD px or two rows of a
+   note drawn at full size), and a chip in the corner counts the lines below the cut. .tall marks a card that runs past
+   the fold, .open one that was unfolded; the chip then sits across the bottom edge. While folded, the 2px frame moves
+   from the image to a clip around its button, so the cut edge stays a framed line (the clip is a div, not the button:
+   a browser centres a button's content, which would cut the note top and bottom), and the focus ring moves inside the
+   frame, since the clip would hide it outside. The window hugs the image, so the chip stays in the image's corner when a note
+   is narrower than the card. */
+.card-win { position: relative; min-width: 0; width: fit-content; max-width: 100%; }
+.card-clip { min-width: 0; width: fit-content; max-width: 100%; }
+.card.tall:not(.open) .card-clip { max-height: calc(var(--fold) + 4px); overflow: hidden; border: 2px solid var(--line); border-radius: 8px; }
+.card.tall:not(.open) .card-img img { border: 0; border-radius: 0; }
+.card.tall:not(.open) .card-img:focus-visible { outline-offset: -5px; }
+.card.open .card-win { margin-bottom: 14px; }
+.card-more { display: none; position: absolute; right: 8px; bottom: 8px; z-index: 1; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; background: var(--bg); color: var(--fg); border: 2px solid var(--line); font: 700 0.78rem/1 var(--font); white-space: nowrap; }
+.card-more::before { content: ""; position: absolute; inset: -9px; } /* a thumb-sized target: a miss would open the note instead */
+.card.tall .card-more { display: inline-flex; }
+.card.open .card-more { bottom: -14px; }
+.card-more svg { width: 14px; height: 14px; flex: none; }
+.card-more .up, .card.open .card-more .down { display: none; }
+.card.open .card-more .up { display: block; }
 .s-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; border-top: var(--bw) solid var(--line); padding: 6px 16px; font-size: 0.78rem; color: var(--muted); }
 .s-foot p { margin: 0; flex: 1 1 auto; }
 /* Export and Import: two small underlined actions at the end of the note line. */
@@ -503,7 +530,6 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       <textarea id="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="toki! mi jan Mali."></textarea>
       <div class="grip" id="grip" role="separator" aria-orientation="horizontal" aria-label="Box height: drag, or use the arrow keys" tabindex="0" aria-valuemin="104"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 9 9 21M21 16l-5 5"/></svg></div>
     </div>
-    <div class="wpop" id="wpop" aria-hidden="true"></div>
     <div class="unknown" id="unknown" hidden></div>
   </section>
 
@@ -511,6 +537,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     <div class="stage" id="stage">
       <span class="lbl" aria-hidden="true">Preview</span>
       <span class="out-wrap"><img id="out" alt="Your message written in sitelen pona"><div class="out-ring" id="out-ring" aria-hidden="true"></div></span>
+      <div class="wpop" id="wpop" aria-hidden="true"></div>
       <button type="button" class="opts-btn" id="opts-btn" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="opts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg></button>
       <div class="actions">
         <button class="primary" id="copy" type="button" aria-label="Copy image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy<span class="copy-rest"> image</span></span></button>
@@ -608,6 +635,16 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     <span class="setting-help">Start a new line after each sentence</span>
     <input type="checkbox" class="switch" id="sentences" checked>
   </label>
+</div>
+</dialog>
+<dialog class="opts" id="ask" aria-labelledby="ask-title" aria-describedby="ask-text">
+<div class="ask-card">
+  <h2 id="ask-title">Save this note first?</h2>
+  <p id="ask-text">It isn't in Recents yet.</p>
+  <div class="ask-acts">
+    <button type="button" class="primary" id="ask-save">Save</button>
+    <button type="button" id="ask-drop">Don't save</button>
+  </div>
 </div>
 </dialog>
 <div class="scrim" id="scrim" hidden></div>
@@ -738,16 +775,37 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // back, or when the user picks it again.
   const loaded = new Set(["nasin"]), loading = new Map(), failed = new Set();
   const fit = { nasin: { k: 1, dy: 0 } };
-  function bounds(text, family) {
-    ctx.font = `100px ${family}`; ctx.textBaseline = "middle";
-    const m = ctx.measureText(text);
-    return { h: m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, mid: (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2 };
+  // How far a text's ink reaches above (up) and below (down) the middle baseline, as a share of the font size. Read
+  // from the drawn pixels, not from measureText's actualBoundingBox: Safari's box is not the ink for these fonts (toki
+  // in nasin nanpa measures 80 high at 100px where the ink is 90), which drew linja pona too big and seli kiwen too
+  // small there and gave a long glyph's low line no room. One small drawing per text and font, then remembered.
+  const INK_PX = 100, inkOf = new Map();
+  const inkCtx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  function ink(text, family) {
+    const key = family + "\n" + text;
+    if (inkOf.has(key)) return inkOf.get(key);
+    if (inkOf.size > 600) inkOf.clear();
+    const font = `${INK_PX}px ${family}`, c = inkCtx.canvas;
+    inkCtx.font = font;
+    const w = Math.min(4096, Math.ceil(inkCtx.measureText(text).width) + INK_PX), h = INK_PX * 4, mid = h / 2;
+    c.width = w; c.height = h; // also clears it, and resets the context
+    inkCtx.font = font; inkCtx.textBaseline = "middle";
+    inkCtx.fillText(text, INK_PX / 2, mid);
+    const px = inkCtx.getImageData(0, 0, w, h).data;
+    const rowHasInk = (y) => { for (let i = y * w * 4 + 3, end = (y + 1) * w * 4; i < end; i += 4) if (px[i] > 32) return true; return false; };
+    let top = 0, bottom = h - 1;
+    while (top < h && !rowHasInk(top)) top++;
+    while (bottom > top && !rowHasInk(bottom)) bottom--;
+    const out = top === h ? { up: 0, down: 0 } : { up: (mid - top) / INK_PX, down: (bottom + 1 - mid) / INK_PX };
+    inkOf.set(key, out);
+    return out;
   }
   function measureFit(f) {
-    const a = bounds("toki", FONT), b = bounds(f.word("toki"), f.family);
-    if (!a.h || !b.h) return { k: 1, dy: 0 };
-    const k = a.h / b.h;
-    return { k, dy: (a.mid - b.mid * k) / 100 };
+    const a = ink("toki", FONT), b = ink(f.word("toki"), f.family);
+    const ah = a.up + a.down, bh = b.up + b.down;
+    if (!ah || !bh) return { k: 1, dy: 0 };
+    const k = ah / bh;
+    return { k, dy: (a.down - a.up) / 2 - k * (b.down - b.up) / 2 };
   }
   // Loads a font once. Until it has, nothing is drawn in it; once it has, whatever shows it is drawn (fontLoaded).
   function loadFont(id) {
@@ -767,9 +825,11 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // How a segment is drawn at a size: its text, the CSS font, and the shift down from the row's middle. A glyph the
   // chosen font cannot draw is shown as the typed letters, like a word that is not toki pona; letters marks that for
   // the mirror, the notice and the tap bubble. (A font not loaded draws nothing it can: render() does not paint with one.)
+  // A long glyph shown as letters reads as it was typed, wile1(moku pona), not as the run handed to nasin nanpa.
+  const lettersOf = (seg) => (!seg.long ? seg.t : seg.long.rev ? "(" + seg.long.words + ") la" : seg.long.head + "(" + seg.long.words + ")");
   function runFor(seg, size, id) {
     const f = fontOf(id), text = !seg.glyph ? null : !f.url ? seg.t : loaded.has(f.id) ? spell(seg, f) : null;
-    if (text == null) return { text: seg.t, font: `600 ${Math.round(size * 0.42)}px ${SANS}`, dy: 0, letters: seg.glyph };
+    if (text == null) return { text: lettersOf(seg), font: `600 ${Math.round(size * 0.42)}px ${SANS}`, dy: 0, letters: seg.glyph };
     if (!f.url) return { text, font: `${size}px ${FONT}`, dy: 0, family: FONT, k: 1 };
     const { k, dy } = fit[f.id];
     return { text, font: `${size * k}px ${f.family}`, dy: dy * size, family: f.family, k };
@@ -932,8 +992,10 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
         ctx.font = seg.run.font;
         const m = ctx.measureText(seg.run.text);
         seg.w = m.width;
-        seg.over = seg.run.family && seg.run.family !== FONT
-          ? { up: Math.max(0, m.actualBoundingBoxAscent - seg.run.dy - reach), down: Math.max(0, m.actualBoundingBoxDescent + seg.run.dy - reach) } : null;
+        if (seg.run.family && seg.run.family !== FONT) {
+          const i = ink(seg.run.text, seg.run.family), px = size * seg.run.k; // the glyph is drawn at size * k
+          seg.over = { up: Math.max(0, i.up * px - seg.run.dy - reach), down: Math.max(0, i.down * px + seg.run.dy - reach) };
+        } else seg.over = null;
         const add = (row.length ? gap : 0) + seg.w;
         if (row.length && w + add > maxW) { push(row, w); row = [seg]; w = seg.w; }
         else { row.push(seg); w += add; }
@@ -982,6 +1044,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     if (empty) g.globalAlpha = 0.25;
     g.textBaseline = "middle";
     c.boxes = []; // where each segment landed, in canvas pixels, for the glyph tap
+    // For the Recents fold: which rows sit below it. Rows count as lineH each; the extra room a row makes for a glyph
+    // that reaches past it (below) is small beside that, so the fold can land a little into such a row.
+    c.fold = { rows: rows.length, lineH, pad };
     let shift = 0; // the extra room of the rows so far
     rows.forEach((row, i) => {
       let x = pad;
@@ -1283,15 +1348,16 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   }
 
   const thumbs = new Map();
-  function thumbUrl(r) {
+  function thumbOf(r) {
     // A recent is drawn in its own font. Until that has loaded (the shelf redraws when it does), or when it could not
-    // be, there is no thumbnail; the card's text line stands.
+    // be, there is no thumbnail (null); the card's text line stands, and the card is not folded.
     const o = settingsOf(r), f = fontOf(o.font);
     if (f.url && !loaded.has(f.id)) { loadFont(f.id); return null; }
     const key = JSON.stringify([r.text, o]);
     if (!thumbs.has(key)) {
       if (thumbs.size > 2 * RECENTS_MAX) thumbs.clear();
-      thumbs.set(key, paint(r.text, o).toDataURL("image/png"));
+      const c = paint(r.text, o);
+      thumbs.set(key, { url: c.toDataURL("image/png"), w: c.width, h: c.height, ...c.fold });
     }
     return thumbs.get(key);
   }
@@ -1377,21 +1443,89 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
           el("span", { class: "card-time" }, timeAgo(r.at)),
           copy, del);
       }
-      const img = el("img", { alt: "" }), thumb = thumbUrl(r);
-      if (thumb) img.src = thumb;
-      const card = el("article", { class: "card" },
-        el("button", { class: "card-img", type: "button", "aria-label": "Open: " + firstLine(r.text), onclick: () => openRecent(r) }, img),
-        meta);
-      cards.push([card, r]);
+      const th = thumbOf(r), img = el("img", { alt: "" });
+      if (th) img.src = th.url;
+      const more = el("button", { class: "card-more", type: "button", "aria-expanded": "false", onclick: () => {
+        if (unfolded.has(r.text)) unfolded.delete(r.text); else unfolded.add(r.text);
+        foldCards();
+      } });
+      const win = el("div", { class: "card-win" },
+        el("div", { class: "card-clip" }, el("button", { class: "card-img", type: "button", "aria-label": "Open: " + firstLine(r.text), onclick: () => leaveNote(() => openRecent(r), r) }, img)),
+        more);
+      const card = el("article", { class: "card" }, win, meta);
+      cards.push([card, r, th, more]);
       shelfList.append(card);
     }
+    for (const t of unfolded) if (!recents.some((r) => r.text === t)) unfolded.delete(t); // a removed note comes back folded
     syncActive();
+    foldCards();
   }
+  // Which cards run past the fold, from the thumbnail's size and the card's width (one layout for all of them), and the
+  // words on each chip. A short note drawn at full size has tall rows: the fold always shows two of them, so a card's
+  // own fold can sit lower than FOLD, and a note that ends within half a row of the fold is left whole. Runs again when
+  // the list changes width: a turned phone, or a scrollbar that comes or goes.
+  const FOLD = 144;
+  const unfolded = new Set(); // texts of the cards shown in full
+  const CHEV = (cls, d) => '<svg class="' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+  const CHEVRONS = CHEV("down", "m6 9 6 6 6-6") + CHEV("up", "m6 15 6-6 6 6");
+  function foldCards() {
+    const w = cards.length ? cards[0][0].clientWidth - 24 : 0; // the card's 10px padding and the image's 2px frame, each side
+    if (w <= 0) return; // no layout yet
+    for (const [card, r, th, more] of cards) {
+      if (!th) { card.classList.remove("tall", "open"); continue; } // its font has not loaded yet: no image to fold
+      const shown = Math.min(w, th.w), scale = shown / th.w, h = th.h * scale;
+      const lineH = th.lineH * scale, pad = th.pad * scale;
+      const fold = Math.max(FOLD, pad + 2 * lineH), fit = Math.floor((fold - pad) / lineH);
+      const tall = h > fold + lineH / 2, open = tall && unfolded.has(r.text);
+      card.classList.toggle("tall", tall);
+      card.classList.toggle("open", open);
+      card.style.setProperty("--fold", Math.round(fold) + "px");
+      if (!tall) continue;
+      const below = th.rows - fit; // at least 1: a note that is tall runs past the rows that fit
+      more.setAttribute("aria-expanded", String(open));
+      more.setAttribute("aria-label", open ? "Show less of this note" : "Show the whole note, " + below + (below === 1 ? " more line" : " more lines"));
+      more.innerHTML = (open ? "" : "<span>+" + below + (below === 1 ? " line" : " lines") + "</span>") + CHEVRONS;
+    }
+  }
+  let listW = 0;
+  new ResizeObserver(() => { const w = shelfList.clientWidth; if (w !== listW) { listW = w; foldCards(); } }).observe(shelfList);
   // The card whose message is in the box right now.
   function syncActive() {
     const cur = textEl.value.trim();
     for (const [card, r] of cards) card.classList.toggle("active", r.text === cur);
   }
+
+  // The note in the box is not in Recents: typed and never sent, or opened from Recents and then changed. Opening
+  // another note or starting a new one would drop it, so those two ask first. Save puts it in Recents as it is now,
+  // Don't save lets it go, and Escape or a tap on the scrim leaves everything as it was.
+  // A note just removed from Recents with its trash can is not asked about: removing it was the answer.
+  const askEl = $("ask");
+  let askThen = null, askFor = null; // what to do after the answer, and the note being opened, if any
+  let letGo = null; // text of the note last removed from Recents
+  const inDialog = () => askEl.open || optsEl.open; // Escape then belongs to the dialog, not to the shelf or the sheet
+  const unsaved = () => { const cur = textEl.value.trim(); return !!cur && cur !== letGo && !recents.some((r) => r.text.trim() === cur); };
+  function leaveNote(then, r) {
+    // A browser without modal dialogs opens the note at once, as before.
+    if (!unsaved() || typeof askEl.showModal !== "function") return then();
+    askThen = then; askFor = r || null; askEl.showModal();
+  }
+  function answer(save) {
+    const then = askThen, r = askFor;
+    askEl.close();
+    if (!then) return;
+    if (save) {
+      recordRecent();
+      // A full list drops its oldest note to make room. When that is the note being opened, the one before it goes instead.
+      if (r && !recents.includes(r)) { recents[recents.length - 1] = r; saveRecents(); renderShelf(); }
+    }
+    then();
+    // Saving drew the cards again, so the tapped one is gone: focus goes to the card of the note now open.
+    if (save && r && shelfOpen) shelfList.querySelector(".card.active .card-img")?.focus();
+  }
+  $("ask-save").addEventListener("click", () => answer(true));
+  $("ask-drop").addEventListener("click", () => answer(false));
+  askEl.addEventListener("click", (e) => { if (e.target === askEl) askEl.close(); });
+  askEl.addEventListener("close", () => { askThen = askFor = null; });
 
   function openRecent(r) {
     const o = settingsOf(r);
@@ -1408,7 +1542,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   function deleteRecent(r) {
     const i = recents.findIndex((x) => x.text === r.text);
     if (i >= 0) recents.splice(i, 1);
-    pendingDelete = null;
+    pendingDelete = null; letGo = r.text.trim();
     saveRecents(); renderShelf();
     toast("Removed from Recents.");
   }
@@ -1454,9 +1588,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const syncShelf = () => { if (wide.matches && shelfOpen !== wantsShelf()) setShelf(wantsShelf()); };
   recentsBtn.addEventListener("click", () => { setShelf(true); if (!wide.matches) $("s-close").focus(); });
   $("s-close").addEventListener("click", () => { setShelf(false); recentsBtn.focus(); });
-  $("s-new").addEventListener("click", newMessage);
+  $("s-new").addEventListener("click", () => leaveNote(newMessage));
   scrimEl.addEventListener("click", () => setShelf(false));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && shelfOpen && !wide.matches) { setShelf(false); recentsBtn.focus(); } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && shelfOpen && !wide.matches && !inDialog()) { setShelf(false); recentsBtn.focus(); } });
   wide.addEventListener("change", () => { setShelf(wantsShelf()); syncSheetMode(); });
   roomy.addEventListener("change", syncShelf);
   if (iOS && !standalone) $("s-foot-text").textContent = "Saved on this phone only. They last longest when the app is on your Home Screen.";
@@ -1546,7 +1680,12 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     recvBtn.setAttribute("aria-expanded", String(show));
     if (show) pasteEl.focus();
   }
+  // Tapping Import again closes the field. The button must not take focus, or the blur below would close the field
+  // first and the click would open it again.
+  recvBtn.addEventListener("pointerdown", (e) => e.preventDefault());
   recvBtn.addEventListener("click", () => showPaste(pasteEl.hidden));
+  // The field is a one-shot action: tap away and it goes, so an empty pill is not left behind.
+  pasteEl.addEventListener("blur", () => { if (!pasteEl.hidden) showPaste(false); });
   pasteEl.addEventListener("input", async () => {
     const payload = payloadOf(pasteEl.value);
     if (!payload) { if (pasteEl.value.trim().length > 20) toast("That isn't a Recents link."); return; }
@@ -1787,7 +1926,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   bookBtn.addEventListener("click", () => setSheet(!sheetOpen));
   $("sheet-done").addEventListener("click", () => setSheet(false));
   sheetScrim.addEventListener("click", () => setSheet(false));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetOpen) { e.preventDefault(); setSheet(false); } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetOpen && !inDialog()) { e.preventDefault(); setSheet(false); } });
   recentsBtn.addEventListener("click", () => { if (sheetOpen && wide.matches && !roomy.matches) setSheet(false); });
   new MutationObserver(() => { if (sheetOpen) sheetImg.src = outEl.src; }).observe(outEl, { attributes: true, attributeFilter: ["src"] });
   sheetImg.addEventListener("load", () => { sheetPreview.scrollLeft = sheetPreview.scrollWidth; });
@@ -1833,12 +1972,12 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   })();
 
   // ---------- tap a glyph: which word is this? ----------
-  // A tap on a glyph in the preview rings the glyph, rings its word in the box, and shows a bubble over the word with the
-  // glyph, the word and its meaning. They stay until the next tap or an edit; a tap on the ringed glyph again, beside the
-  // glyphs or anywhere else on the page clears them. The same mirror underlines words outside toki pona in red. The
-  // segments know where they came from (parseLine) and where they landed (paint); the ring over the image scales from
-  // canvas pixels to the image as shown, and the mirror behind the box, one span per segment, places the word.
-  const mirrorEl = $("mirror"), popEl = $("wpop"), ringEl = $("out-ring"), fieldEl = textEl.closest(".field"), topbarEl = document.querySelector(".topbar");
+  // A tap on a glyph in the preview rings the glyph, rings its word in the box, scrolling the box to it, and shows a
+  // bubble above the glyph with the glyph, the word and its meaning. They stay until the next tap or an edit; a tap on
+  // the ringed glyph again, beside the glyphs or anywhere else on the page clears them. The same mirror underlines words outside toki pona in red. The
+  // segments know where they came from (parseLine) and where they landed (paint); the ring and the bubble over the image
+  // scale from canvas pixels to the image as shown, and the mirror behind the box, one span per segment, places the word.
+  const mirrorEl = $("mirror"), popEl = $("wpop"), ringEl = $("out-ring"), stageEl = $("stage"), topbarEl = document.querySelector(".topbar");
   const MEANING = new Map(); // the bubble's gloss: the function sense first, then the everyday one
   for (const [, , words] of SHEET) for (const [w, m, alts] of words) {
     const add = (word, sense) => { const l = MEANING.get(word) || []; if (!l.includes(sense) && l.length < 2) MEANING.set(word, [...l, sense]); };
@@ -1864,7 +2003,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 
   // The mirror follows the box's size (its corner can be dragged) and scroll.
   new ResizeObserver(() => { mirrorEl.style.width = textEl.offsetWidth + "px"; mirrorEl.style.height = textEl.offsetHeight + "px"; }).observe(textEl);
-  textEl.addEventListener("scroll", () => { mirrorEl.scrollTop = textEl.scrollTop; if (tapped) showTap(); });
+  textEl.addEventListener("scroll", () => { mirrorEl.scrollTop = textEl.scrollTop; });
   // The grip in the box's corner: a drag sets the box's height, between its minimum and most of the screen; the arrow
   // keys do the same when the grip has focus. Pointer capture keeps a touch drag going past the grip itself.
   {
@@ -1909,7 +2048,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const typing = (n) => segs[n].from <= at && at <= segs[n].to;
     words.forEach((w, n) => w.classList.toggle("typing", typing(n)));
     const plain = [...new Set(segs.filter((s, n) => !s.glyph && !typing(n)).map((s) => bare(s.t)))].join(", ");
-    const lacks = [...new Set(segs.filter((s, n) => s.run.letters && !typing(n)).map((s) => (s.t[0] === "[" ? s.t : bare(s.t))))].join(", ");
+    const lacks = [...new Set(segs.filter((s, n) => s.run.letters && !typing(n)).map((s) => (s.t[0] === "[" ? s.t : s.long ? lettersOf(s) : bare(s.t))))].join(", ");
     if (plain + "\n" + lacks === noticed) return;
     noticed = plain + "\n" + lacks;
     if (plain || lacks) {
@@ -1931,9 +2070,18 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const i = b ? segs.indexOf(b.seg) : -1;
     tapped = b && !(tapped && tapped.i === i) ? { i, text: textEl.value } : null;
     showTap();
-    // On a phone the box may have scrolled under the top bar: bring the bubble back into view.
+    if (!tapped) return;
+    // The box scrolls to the word when it is out of view, so its ring can be seen: the word lands just inside the box's
+    // padding, the way the first and last lines sit when the box is scrolled to either end. The mirror follows the
+    // scroll. On a phone the glyph may also sit just under the top bar: then the page scrolls to show the bubble.
+    const w = words[i];
+    if (w) {
+      const cs = getComputedStyle(textEl), lo = w.offsetTop - parseFloat(cs.paddingTop), hi = w.offsetTop + w.offsetHeight + parseFloat(cs.paddingBottom);
+      if (lo < textEl.scrollTop) textEl.scrollTo({ top: lo, behavior: "smooth" });
+      else if (hi > textEl.scrollTop + textEl.clientHeight) textEl.scrollTo({ top: hi - textEl.clientHeight, behavior: "smooth" });
+    }
     const top = popEl.getBoundingClientRect().top - topbarEl.offsetHeight - 8;
-    if (tapped && top < 0) scrollBy({ top, behavior: "smooth" });
+    if (top < 0) scrollBy({ top, behavior: "smooth" });
   });
   const clearTap = () => { if (tapped) { tapped = null; showTap(); } };
   textEl.addEventListener("input", clearTap);
@@ -1953,8 +2101,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     Object.assign(ring.style, { left: (b.x - m) * k + "px", top: (b.y - m) * k + "px", width: (b.w + 2 * m) * k + "px", height: (b.h + 2 * m) * k + "px" });
     if (fresh) { void ring.offsetWidth; ring.style.transition = ""; }
     ring.classList.add("show");
-    // The bubble over the word: the glyph as the image draws it, and the word as it is drawn, or as typed for a name,
-    // a cartouche or plain letters. TRAIL would strip a cartouche's closing bracket, so that one is taken whole.
+    // The bubble: the glyph as the image draws it, and the word as it is drawn, or as typed for a name, a cartouche or
+    // plain letters. TRAIL would strip a cartouche's closing bracket, so that one is taken whole.
     const raw = textEl.value.slice(s.from, s.to), typed = s.t[0] === "[" || s.long ? raw : bare(raw.replace(LEAD, ""));
     const glyph = el("span", { class: "wpop-glyph" });
     setGlyphs(glyph, s.t, [s]);
@@ -1963,10 +2111,14 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       el("span", { class: "wpop-word" }, s.glyph && !s.name && !s.long && s.t[0] !== "[" ? bare(s.t) || s.t : typed),
       el("span", { class: "wpop-meaning" }, gloss(s)));
     popEl.className = "wpop show" + (s.t[0] === "[" || s.long || !s.glyph ? " wide" : "");
-    const r = w.getClientRects()[0], f = fieldEl.getBoundingClientRect();
-    const cx = r.left + r.width / 2 - f.left, pw = popEl.offsetWidth;
-    popEl.style.left = Math.max(0, Math.min(cx - pw / 2, fieldEl.clientWidth - pw)) + "px";
-    popEl.style.top = r.top - f.top - popEl.offsetHeight - 6 + "px";
+    // It sits above the glyph's ring, centred on the glyph and kept just inside the sheet sideways. On the first line
+    // it rises past the sheet's top edge rather than dropping under the glyph, where it would cover the next line or
+    // the chips.
+    const r = outEl.getBoundingClientRect(), st = stageEl.getBoundingClientRect();
+    const ox = r.left + outEl.clientLeft - st.left - stageEl.clientLeft, oy = r.top + outEl.clientTop - st.top - stageEl.clientTop;
+    const cx = ox + (b.x + b.w / 2) * k, pw = popEl.offsetWidth;
+    popEl.style.left = Math.max(6, Math.min(cx - pw / 2, stageEl.clientWidth - 6 - pw)) + "px";
+    popEl.style.top = oy + (b.y - m) * k - popEl.offsetHeight - 6 + "px";
   }
 
   // ---------- offline, and updates ----------
