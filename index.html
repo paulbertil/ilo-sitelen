@@ -85,6 +85,7 @@ try { const t = localStorage.getItem("ilo-sitelen:theme"); if (t === "light" || 
 [hidden] { display: none !important; }
 img { max-width: 100%; }
 html { scroll-padding-top: calc(60px + env(safe-area-inset-top, 0px)); }
+html:has(#install:not([hidden])) { scroll-padding-top: 100px; } /* the install hint sticks above the top bar, in a browser tab only */
 /* Installed on an iPhone, the black-translucent status bar moves the document up, which leaves a bar at the bottom of the screen. */
 @media (display-mode: standalone) { html { min-height: calc(100% + env(safe-area-inset-top, 0px)); } }
 html, body { background: var(--bg); color: var(--fg); }
@@ -107,7 +108,7 @@ body {
 /* Focus: an ochre ring a little way out from the edge, so it reads on the ochre controls too. */
 :is(button, .btn, textarea, .switch, .sheet-q, .s-paste):focus-visible { outline: var(--bw) solid var(--accent); outline-offset: 3px; }
 
-/* Banners at the top of the column: the Update offer when a new version is waiting, and the one box offer. */
+/* Banners at the top of the column: the Update offer when a new version is waiting, or else the one box offer. */
 .banner {
   display: flex; align-items: center; gap: 12px;
   background: var(--accent); color: var(--accent-ink);
@@ -122,7 +123,7 @@ body {
 .banner-btn:disabled { opacity: 0.7; cursor: default; }
 .banner-sin { font: 400 1.6em/1 "NasinNanpa"; vertical-align: -0.08em; margin-right: 2px; } /* the glyph sin, for "new" */
 /* The install hint is a band across the full width, above the top bar: one line, and the Install button where the
-   browser can install by itself. It scrolls away with the page, and the top bar still sticks. There is no way to close
+   browser can install by itself. It sticks together with the top bar, in .stick. There is no way to close
    it: it shows in a browser tab and never in the installed app, which is the one place the top inset would matter.
    It does not wait for the one box offer below either, so a first visit sees it. */
 .banner.band {
@@ -139,9 +140,10 @@ body {
 }
 .banner-close { background: transparent; border-color: transparent; color: inherit; padding: 6px 10px; font-size: 1.4rem; line-height: 1; }
 
-/* Top bar: the panel button at the top left, the name beside it. Sticky, and it carries the phone's top inset. */
+/* Top bar: the panel button at the top left, the name beside it. It carries the phone's top inset, and sticks
+   together with the install hint above it. */
+.stick { position: sticky; top: 0; z-index: 15; }
 .topbar {
-  position: sticky; top: 0; z-index: 15;
   display: flex; align-items: center; gap: 4px;
   padding: calc(6px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 6px max(10px, env(safe-area-inset-left, 0px));
   background: var(--bg);
@@ -325,6 +327,8 @@ label.setting { cursor: pointer; }
 #try-onebox .banner-text > span { grid-area: 2 / 1; }
 #try-onebox-close { grid-area: 1 / 2; justify-self: end; padding: 2px 10px; margin-right: -6px; }
 #try-onebox-btn { grid-area: 2 / 2; }
+/* One offer at a time: while an update is offered the one box offer steps aside. It is back after the reload. */
+#update:not([hidden]) ~ #try-onebox { display: none; }
 .setting .seg { grid-row: 3; grid-column: 1 / -1; margin-top: 10px; }
 /* Size and Colors: an outlined pill of three equal buttons that fills the row, so it fits a small phone, the chosen one filled ochre. */
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 4px; border: var(--bw) solid var(--line); border-radius: 999px; }
@@ -540,6 +544,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 </style>
 </head>
 <body>
+<div class="stick">
 <aside class="banner band" id="install" aria-label="Install ilo sitelen" hidden>
   <div class="banner-glyph" aria-hidden="true">kama</div>
   <div class="banner-text" id="install-how"></div>
@@ -552,6 +557,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   <div class="brand"><div class="mark" aria-hidden="true">ilo</div><div class="wordmark">ilo sitelen</div></div>
   <button type="button" class="icon-btn theme-btn" id="theme-btn" aria-label="Switch to dark mode" title="Dark mode"><span class="theme-glyph g-pimeja" aria-hidden="true">pimeja</span><span class="theme-glyph g-walo" aria-hidden="true">walo</span></button>
 </nav>
+</div>
 <main class="wrap">
   <aside class="banner" id="update" hidden>
     <div class="banner-glyph" aria-hidden="true">sin</div>
