@@ -33,7 +33,13 @@
   // The grip moves into the box's corner as a copy, which leaves the textarea's listeners behind.
   const bar = mk("div", "ed-bar"), oldGrip = document.getElementById("grip"), grip = oldGrip.cloneNode(true);
   oldGrip.remove();
-  bar.append(document.getElementById("opts-btn"), document.querySelector(".actions"));
+  // Undo, beside the settings chip, shown while there is a step to take back. A phone has no Ctrl+Z, and its own undo
+  // (a shake, the three-finger swipe) never fires here: the box's edits are the script's, so the phone has none to undo.
+  const undoEl = mk("button", "opts-btn ed-undo"), barLeft = mk("div", "ed-bar-left");
+  undoEl.type = "button"; undoEl.hidden = true; undoEl.title = "Undo"; undoEl.setAttribute("aria-label", "Undo");
+  undoEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
+  barLeft.append(document.getElementById("opts-btn"), undoEl);
+  bar.append(barLeft, document.querySelector(".actions"));
   const tip = mk("div", "wpop"); // the app's own bubble for a tapped glyph: the glyph big, the word, its meaning
   tip.setAttribute("aria-hidden", "true");
   // Both bubbles hang on the field, not the box: the box is its own stacking context, and the "Your message" label
@@ -167,6 +173,7 @@
     parse(); build();
     ed.scrollTop = top;
     lastKey = key(); lastLook = look();
+    undoEl.hidden = !undo.length;
     if (focused && document.activeElement === ed) placeSel();
     placePop();
   }
@@ -373,8 +380,8 @@
     e.preventDefault();
     if (ev === "cut") apply(a, b, "");
   });
-  // Undo and redo run on the box's own steps. They are asked for by Ctrl/Cmd+Z, with Shift for redo, and
-  // by the browser's own undo (the Edit menu, a keyboard's undo key, a phone's gesture), which arrives in beforeinput.
+  // Undo and redo run on the box's own steps. They are asked for by Ctrl/Cmd+Z, with Shift for redo,
+  // by the Undo button under the box, and by the browser's own undo where it fires, which arrives in beforeinput.
   function stepBack(again) {
     const from = again ? redo : undo, to = again ? undo : redo;
     if (!from.length) return;
@@ -383,6 +390,9 @@
     tapped = null;
     draw(); reveal(); pushOut();
   }
+  // The press must not take the caret out of the box: on a phone that would close the keyboard.
+  undoEl.addEventListener("pointerdown", (e) => e.preventDefault());
+  undoEl.addEventListener("click", () => stepBack(false));
   ed.addEventListener("keydown", (e) => {
     if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
     e.preventDefault();
