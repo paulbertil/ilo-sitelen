@@ -305,6 +305,7 @@ label.setting { cursor: pointer; }
 .setting-help { grid-row: 2; grid-column: 2; font-size: 0.82rem; font-weight: 500; line-height: 1.35; color: var(--muted); }
 .setting .switch { grid-row: 1 / 3; grid-column: 3; }
 .beta { margin-left: 4px; padding: 1px 6px; border: 2px solid var(--line); border-radius: 999px; font-size: 0.7rem; font-weight: 700; color: var(--muted); vertical-align: 1px; }
+.banner .beta { border-color: currentColor; color: inherit; } /* on the ochre the ink stays ink in both themes */
 .setting .seg { grid-row: 3; grid-column: 1 / -1; margin-top: 10px; }
 /* Size and Colors: an outlined pill of three equal buttons that fills the row, so it fits a small phone, the chosen one filled ochre. */
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 4px; border: var(--bw) solid var(--line); border-radius: 999px; }
@@ -545,7 +546,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   </aside>
   <aside class="banner" id="try-onebox" hidden>
     <div class="banner-text">
-      <strong><span class="banner-sin" role="img" aria-label="New:">sin</span> Type in one box</strong>
+      <strong><span class="banner-sin" role="img" aria-label="New:">sin</span> Type in one box <span class="beta">beta</span></strong>
       <span>Your words turn into glyphs as you type. Turn it off any time in Settings.</span>
     </div>
     <div class="banner-actions">
