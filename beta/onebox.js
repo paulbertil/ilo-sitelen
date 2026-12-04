@@ -244,14 +244,36 @@
     selA = selB = a + ins.length;
     draw(); reveal(); pushOut();
   }
-  // In a box with a set height, keep the caret in view after an edit.
+  // Keep the caret in view after an edit. The edits are made by this script, so the browser does not scroll to the
+  // caret itself. A box with a set height scrolls inside; then the page scrolls, to between the top bar and the
+  // bottom of what can be seen (the visual viewport, which a phone's keyboard shortens).
+  const topbar = document.querySelector(".topbar");
+  function caretRect() {
+    const s = getSelection(), n = s.focusNode, o = s.focusOffset, r = document.createRange();
+    r.setStart(n, o); r.collapse(true);
+    let c = r.getClientRects()[0];
+    // A collapsed range may have no box of its own (on an empty line, or at a line's start in some browsers): the
+    // character after it stands in, or the one before. After the text's last line break that is the empty last line,
+    // which the closing <br> holds open.
+    if (!c && n.nodeType === 3 && o < n.data.length) { r.setEnd(n, o + 1); c = r.getClientRects()[0]; }
+    if (!c && n.nodeType === 3 && o > 0 && n.data[o - 1] === "\n") c = ed.querySelector("br[data-s]")?.getBoundingClientRect();
+    if (!c && n.nodeType === 3 && o > 0) { r.setStart(n, o - 1); r.setEnd(n, o); const all = r.getClientRects(); c = all[all.length - 1]; }
+    return c || (n.nodeType === 1 ? n : n.parentElement).getBoundingClientRect();
+  }
   function reveal() {
     const s = getSelection();
-    if (!ed.style.height || !s.rangeCount || !ed.contains(s.focusNode)) return;
-    const n = s.focusNode, r = s.getRangeAt(0).getClientRects()[0] || (n.nodeType === 1 ? n : n.parentElement).getBoundingClientRect();
-    const b = ed.getBoundingClientRect();
-    if (r.bottom > b.bottom - 10) ed.scrollTop += r.bottom - b.bottom + 10;
-    else if (r.top < b.top + 10) ed.scrollTop -= b.top + 10 - r.top;
+    if (!s.rangeCount || !ed.contains(s.focusNode)) return;
+    if (ed.style.height) {
+      const r = caretRect(), b = ed.getBoundingClientRect();
+      if (r.bottom > b.bottom - 10) ed.scrollTop += r.bottom - b.bottom + 10;
+      else if (r.top < b.top + 10) ed.scrollTop -= b.top + 10 - r.top;
+    }
+    const r = caretRect(), vv = window.visualViewport;
+    const top = Math.max(vv ? vv.offsetTop : 0, topbar ? topbar.getBoundingClientRect().bottom : 0) + 10;
+    const bottom = (vv ? vv.offsetTop + vv.height : innerHeight) - 10;
+    if (r.bottom > bottom) scrollBy(0, r.bottom - bottom);
+    else if (r.top < top) scrollBy(0, r.top - top);
+    placePop();
   }
 
   // ---------- the grip: the box grows with the text until you pull it; then it keeps that height and scrolls ----------
@@ -320,7 +342,7 @@
     remember(" ");
     tapped = null;
     text = out;
-    draw(); pushOut();
+    draw(); reveal(); pushOut();
   }
   ed.addEventListener("input", (e) => { if (!composing && !e.isComposing) fromDom(); });
   ed.addEventListener("compositionstart", () => { composing = true; });
@@ -348,7 +370,7 @@
     if (!from.length) return;
     to.push([text, selA, selB]);
     [text, selA, selB] = from.pop();
-    draw(); pushOut();
+    draw(); reveal(); pushOut();
   });
 
   ed.addEventListener("focus", () => { focused = true; setTimeout(() => { if (readSel()) refresh(); }, 0); });
