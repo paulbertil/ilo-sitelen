@@ -285,9 +285,9 @@ button:active, .btn:active { transform: scale(0.98); }
 .opts-bar h2 { margin: 0; flex: 1; font: 700 1.15rem/1 var(--font); }
 .opts-bar .btn { padding: 8px 14px; font-size: 0.9rem; }
 /* Preview, with the one box (beta): the image is not on the page there, so a chip beside Copy opens it in the same
-   card, as wide as the app column. The image sits on the sheet the two-box preview has, and can be pressed and held. */
+   card, as wide as the app column. The image sits in the card with its own outline and no frame around it, and can be pressed and held. */
 .peek { width: min(528px, calc(100% - 32px)); }
-.peek-stage { display: grid; place-items: center; min-height: 120px; margin-top: 4px; padding: 18px; border-radius: 14px; background: var(--paper-2); border: var(--bw) solid var(--line); }
+.peek-stage { display: grid; place-items: center; margin-top: 4px; }
 .peek-stage img { display: block; max-width: 100%; height: auto; border: var(--bw) solid var(--line); border-radius: 14px; -webkit-touch-callout: default; }
 .peek-stage img.waiting { opacity: 0.4; }
 /* Under the image: Copy at the right, as on the page. Where the clipboard is closed, a line beside it says how to copy by hand. */
