@@ -284,6 +284,17 @@ button:active, .btn:active { transform: scale(0.98); }
 .opts[data-scrolled] .opts-bar { border-bottom-color: var(--line); }
 .opts-bar h2 { margin: 0; flex: 1; font: 700 1.15rem/1 var(--font); }
 .opts-bar .btn { padding: 8px 14px; font-size: 0.9rem; }
+/* Preview, with the one box (beta): the image is not on the page there, so a chip beside Copy opens it in the same
+   card, as wide as the app column. The image sits in the card with its own outline and no frame around it, and can be pressed and held. */
+.peek { width: min(528px, calc(100% - 32px)); }
+.peek-stage { display: grid; place-items: center; margin-top: 4px; }
+.peek-stage img { display: block; max-width: 100%; height: auto; border: var(--bw) solid var(--line); border-radius: 14px; -webkit-touch-callout: default; }
+.peek-stage img.waiting { opacity: 0.4; }
+/* Under the image: Copy at the right, as on the page. Where the clipboard is closed, a line beside it says how to copy by hand. */
+.peek-acts { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; }
+.peek-acts button { height: 42px; padding: 0 14px; font-size: 0.9rem; flex: none; }
+.peek-acts svg { width: 18px; height: 18px; flex: none; }
+.peek-note { margin: 0; flex: 1; color: var(--muted); font-size: 0.82rem; line-height: 1.35; }
 /* The question before a note that is not in Recents is swapped for another: the same card, with two answers. */
 .ask-card { display: grid; gap: 6px; padding: 18px 16px 16px; }
 .ask-card h2 { margin: 0; font: 700 1.15rem/1.2 var(--font); }
@@ -685,6 +696,16 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     <span class="setting-help">Type and see the glyphs in the same box</span>
     <input type="checkbox" class="switch" id="onebox">
   </label>
+</div>
+</dialog>
+<dialog class="opts peek" id="peek" aria-labelledby="peek-title">
+<div class="opts-card">
+  <div class="opts-bar"><h2 id="peek-title">Preview</h2><button type="button" class="btn" id="peek-done">Done</button></div>
+  <div class="peek-stage"><img id="peek-img" alt="Your message written in sitelen pona"></div>
+  <div class="peek-acts">
+    <p class="peek-note" id="peek-note" role="status" hidden>Copying isn't allowed here. Press and hold the image, then tap Copy.</p>
+    <button class="primary" id="peek-copy" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy image</button>
+  </div>
 </div>
 </dialog>
 <dialog class="opts" id="ask" aria-labelledby="ask-title" aria-describedby="ask-text">
@@ -1213,7 +1234,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 
   function blobNow() { return currentBlob ? Promise.resolve(currentBlob) : renderPromise; }
 
-  copyBtn.addEventListener("click", async () => {
+  // Copy, from the chip or from the Preview card. Says whether the clipboard took the image.
+  async function copyImage(quiet) {
     // Recorded once the image is in hand, whether or not the clipboard takes it: a font still on its way may fail, and
     // the image is then in nasin nanpa, which is what the recent should say.
     Promise.resolve(blobNow()).then((blob) => { if (blob) recordRecent(); });
@@ -1222,11 +1244,14 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       // Safari wants the promise handed over synchronously inside the tap.
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blobNow() })]);
       toast("Copied. Paste it in your chat.");
+      return true;
     } catch {
-      // With the one box (beta) there is no image on the page to press.
-      toast(window.__onebox ? "Copying isn't allowed here. Use Save or Share." : "Copying isn't allowed here. Press and hold the image, then tap Copy.");
+      // With the one box (beta) the image to press is in the Preview card, which says so itself (quiet).
+      if (!quiet) toast(window.__onebox ? "Copying isn't allowed here. Open Preview, then press and hold the image." : "Copying isn't allowed here. Press and hold the image, then tap Copy.");
+      return false;
     }
-  });
+  }
+  copyBtn.addEventListener("click", () => copyImage());
 
   const probe = typeof File === "function" ? new File([new Blob()], "x.png", { type: "image/png" }) : null;
   if (probe && navigator.canShare && navigator.canShare({ files: [probe] })) {
@@ -1377,11 +1402,31 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     if (again.length) renderShelf(); // the cards that said a font couldn't load say it is loading again
   });
   $("opts-done").addEventListener("click", () => optsEl.close());
-  optsEl.addEventListener("click", (e) => {
-    if (e.target !== optsEl) return;
-    const r = optsEl.getBoundingClientRect(); // the dialog's own scrollbar is inside the box, and is not the scrim
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) optsEl.close();
+  const scrimCloses = (dlg) => dlg.addEventListener("click", (e) => {
+    if (e.target !== dlg) return;
+    const r = dlg.getBoundingClientRect(); // the dialog's own scrollbar is inside the box, and is not the scrim
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
   });
+  scrimCloses(optsEl);
+
+  // Preview, for the one box (beta), which shows no image on the page: its chip beside Copy opens the image in a
+  // card like the settings', closed the same ways. The image is the one Copy, Share and Save send, and follows it
+  // while the card is open: a font still on its way shows the last image dimmed until it arrives, as the preview does.
+  const peekEl = $("peek"), peekImg = $("peek-img");
+  const syncPeek = () => {
+    if (!peekEl.open) return;
+    if (currentUrl && peekImg.src !== currentUrl) peekImg.src = currentUrl;
+    peekImg.classList.toggle("waiting", outEl.classList.contains("waiting"));
+  };
+  const peekNote = $("peek-note");
+  const preview = () => { peekNote.hidden = true; peekEl.showModal(); peekEl.scrollTop = 0; syncPeek(); };
+  // Copy in the card: the card closes on the copy, so the toast shows on the page. Where the clipboard is closed the
+  // card stays, with a line on copying by hand from the image above it.
+  $("peek-copy").addEventListener("click", async () => { if (await copyImage(true)) peekEl.close(); else peekNote.hidden = false; });
+  outEl.addEventListener("load", syncPeek);
+  peekEl.addEventListener("scroll", () => peekEl.toggleAttribute("data-scrolled", peekEl.scrollTop > 0), { passive: true });
+  $("peek-done").addEventListener("click", () => peekEl.close());
+  scrimCloses(peekEl);
 
   // The caret or selection the box last had, so a tapped cheat sheet tile lands there. Null until the user places one,
   // and again once Recents or New swaps the text; a tap then appends at the end. Registered before the input handler
@@ -1632,7 +1677,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const askEl = $("ask");
   let askThen = null, askFor = null; // what to do after the answer, and the note being opened, if any
   let letGo = null; // text of the note last removed from Recents
-  const inDialog = () => askEl.open || optsEl.open; // Escape then belongs to the dialog, not to the shelf or the sheet
+  const inDialog = () => askEl.open || optsEl.open || peekEl.open; // Escape then belongs to the dialog, not to the shelf or the sheet
   const unsaved = () => { const cur = textEl.value.trim(); return !!cur && cur !== letGo && !recents.some((r) => r.text.trim() === cur); };
   function leaveNote(then, r) {
     // A browser without modal dialogs opens the note at once, as before.
@@ -2283,7 +2328,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       $("try-onebox-close").addEventListener("click", () => { store.set("onebox-asked", "1"); ask.hidden = true; });
     }
     if (oneboxEl.checked) {
-      window.__app = { parseLine, state, store, textEl, gloss, bare, runFor, setGlyphs, markTyping, WORDS, LEAD, FONT };
+      window.__app = { parseLine, state, store, textEl, gloss, bare, runFor, setGlyphs, markTyping, preview, WORDS, LEAD, FONT };
       document.head.append(el("link", { rel: "stylesheet", href: "beta/onebox.css" }));
       document.body.append(el("script", { src: "beta/onebox.js" }));
     }
