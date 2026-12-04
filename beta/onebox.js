@@ -1,32 +1,41 @@
-// PROTOTYPE, throwaway. Question: can the message box and the preview be one box, where what you type turns into
-// sitelen pona in place? Four variants on the real page, ?variant=a..d, side by side in prototype/compare.html.
+// ilo sitelen, beta: one box. Settings → One box swaps the message box and the preview for a single box where what
+// you type turns into sitelen pona in place. index.html loads this file only when the switch is on.
 //
 // How it works: the box is a contenteditable whose text is always the plain toki pona you typed. Each word sits in a
-// span; a span in the sitelen pona font shows the word as its glyph (the font's ligatures do the converting), so the
+// span; in nasin nanpa a span in the font shows the word as its glyph (the font's ligatures do the converting), so the
 // caret, the selection and copy all work on the letters. Every edit is applied to a string and the box is redrawn
 // from it. The hidden textarea stays the app's source of truth, so Copy, Recents and the cheat sheet work unchanged.
+//
+// Nothing on the page is touched before the checks below pass: where the box cannot work, the app stays as it is.
 (() => {
   "use strict";
-  const { parseLine, state, textEl, SENTENCE_END, syncTheme, gloss, bare, WORDS } = window.__proto;
+  const app = window.__app;
+  const probeEl = document.createElement("div");
+  try { probeEl.contentEditable = "plaintext-only"; } catch {} // browsers without it throw here; "true" does for them
+  if (!app || !("onbeforeinput" in probeEl) || !window.InputEvent || !("getTargetRanges" in InputEvent.prototype)) return;
+
+  const { parseLine, state, store, textEl, gloss, bare, runFor, setGlyphs, markTyping, WORDS, LEAD, FONT } = app;
   const root = document.documentElement;
-  const VARIANTS = { a: "Word at the caret", b: "Instant + letter bubble", c: "Letters under glyphs", d: "Sentence at the caret" };
-  let variant = VARIANTS[root.dataset.variant] ? root.dataset.variant : "a";
-  root.dataset.variant = variant;
+  let letters = store.get("onebox-letters", "0") === "1"; // each word's letters under its glyph, or glyphs only
 
   // ---------- the box ----------
   const mk = (tag, cls) => { const n = document.createElement(tag); if (cls) n.className = cls; return n; };
-  const shell = mk("div", "ed-shell"), ed = mk("div", "ed"), pop = mk("div", "ed-pop"), fc = mk("i", "fc");
+  const shell = mk("div", "ed-shell"), ed = mk("div", "ed"), pop = mk("div", "ed-pop");
+  const label = document.querySelector('label[for="text"]');
   ed.id = "ed";
-  ed.contentEditable = "plaintext-only";
-  if (ed.contentEditable !== "plaintext-only") ed.contentEditable = "true";
-  for (const [k, v] of Object.entries({ role: "textbox", "aria-multiline": "true", "aria-label": "Your message", autocapitalize: "off", autocorrect: "off", spellcheck: "false" })) ed.setAttribute(k, v);
-  pop.hidden = true;
+  ed.contentEditable = probeEl.contentEditable === "plaintext-only" ? "plaintext-only" : "true";
+  label.id ||= "text-label";
+  for (const [k, v] of Object.entries({ role: "textbox", "aria-multiline": "true", "aria-labelledby": label.id, "aria-placeholder": textEl.placeholder,
+    autocapitalize: "off", autocorrect: "off", spellcheck: "false", translate: "no" })) ed.setAttribute(k, v);
+  ed.dataset.placeholder = textEl.placeholder;
+  pop.hidden = true; pop.setAttribute("aria-hidden", "true");
   // The settings chip and the send chips move from the preview frame to a row under the box; the preview section goes.
   // The grip moves into the box's corner as a copy, which leaves the textarea's listeners behind.
   const bar = mk("div", "ed-bar"), oldGrip = document.getElementById("grip"), grip = oldGrip.cloneNode(true);
   oldGrip.remove();
   bar.append(document.getElementById("opts-btn"), document.querySelector(".actions"));
   const tip = mk("div", "wpop"); // the app's own bubble for a tapped glyph: the glyph big, the word, its meaning
+  tip.setAttribute("aria-hidden", "true");
   // Both bubbles hang on the field, not the box: the box is its own stacking context, and the "Your message" label
   // on its top border would paint over a bubble above the first row.
   const host = document.querySelector(".field");
@@ -34,16 +43,20 @@
   host.append(pop, tip);
   document.querySelector(".box").append(shell, bar);
   document.getElementById("stage").parentElement.hidden = true;
-  textEl.tabIndex = -1;
-  document.querySelector('label[for="text"]').addEventListener("click", (e) => { e.preventDefault(); ed.focus(); });
+  // The textarea stays in the page as the app's store, out of reach: one "Your message" field, not two.
+  textEl.tabIndex = -1; textEl.inert = true; textEl.setAttribute("aria-hidden", "true");
+  label.addEventListener("click", (e) => { e.preventDefault(); ed.focus(); });
+  for (const li of document.querySelectorAll("li")) if (li.textContent.startsWith("Tap a glyph in the preview")) li.textContent = "Tap a glyph to see which word it is.";
+  root.classList.add("onebox");
+  root.classList.toggle("onebox-letters", letters);
 
   // ---------- model ----------
   const valueDesc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
   const nativeSel = HTMLTextAreaElement.prototype.setSelectionRange;
   let text = valueDesc.get.call(textEl);
   let selA = text.length, selB = text.length; // anchor and focus, as offsets into text
-  let focused = false, demo = false, composing = false, pointerDown = false;
-  let segs = [], lastKey = "";
+  let focused = false, composing = false, pointerDown = false;
+  let segs = [], lastKey = "", lastLook = "";
   let tapped = null; // where the tapped word starts in the text, while its bubble is up
   let undo = [], redo = [], lastPush = 0;
 
@@ -56,30 +69,25 @@
   textEl.focus = (o) => ed.focus(o);
   textEl.setSelectionRange = (a, b) => { nativeSel.call(textEl, a, b); selA = a; selB = b; draw(); };
 
+  // Each segment gets its run: how the chosen font draws it, or that it cannot (run.letters). A font still on its way
+  // draws nothing yet, so everything is letters until look() sees it has arrived.
+  const PROBE = parseLine("toki", false)[0];
+  const look = () => [state.font, state.names, runFor(PROBE, 1, state.font).letters ? 0 : 1].join("|");
   function parse() {
     segs = [];
-    let base = 0, group = 0;
+    let base = 0;
     for (const line of text.split("\n")) {
-      for (const s of parseLine(line, state.names, base)) { s.group = group; segs.push(s); if (SENTENCE_END.test(s.t)) group++; }
-      base += line.length + 1; group++;
+      for (const s of parseLine(line, state.names, base)) { s.run = runFor(s, 1, state.font); segs.push(s); }
+      base += line.length + 1;
     }
   }
-  const live = () => (focused || demo) && selA === selB;
+  const live = () => focused && selA === selB;
   const touching = () => (live() ? segs.findIndex((s) => s.from <= selA && selA <= s.to) : -1);
-  // D: the sentence the caret is in. Between two words of an unfinished sentence it is still that sentence.
-  function caretGroup() {
-    if (!live()) return -1;
-    const i = touching();
-    if (i >= 0) return segs[i].group;
-    let prev = null;
-    for (const s of segs) { if (s.to <= selA) prev = s; else break; }
-    if (prev && !SENTENCE_END.test(prev.t) && !text.slice(prev.to, selA).includes("\n")) return prev.group;
-    return -1;
-  }
-  const key = () => [variant, state.names, demo, touching(), variant === "d" ? caretGroup() : 0].join("|");
+  const key = () => [letters, touching()].join("|");
 
-  // build() makes the nodes, and they depend on the text alone; paint() sets the classes, which depend on where the
-  // caret is. A caret move only repaints, so the nodes a phone's selection handles and loupe hold on to stay in place.
+  // build() makes the nodes, and they depend on the text and the font alone; paint() sets the classes, which depend on
+  // where the caret is. A caret move only repaints, so the nodes a phone's selection handles and loupe hold on to stay
+  // in place.
   let spans = []; // the span of each seg, by its index in segs
   function build() {
     const frag = document.createDocumentFragment();
@@ -88,38 +96,40 @@
     segs.forEach((s, i) => {
       if (s.from < pos) return;
       if (s.from > pos) frag.append(text.slice(pos, s.from));
-      const src = text.slice(s.from, s.to), span = mk("span");
+      const src = text.slice(s.from, s.to), span = mk("span"), r = s.run;
       span.dataset.from = s.from;
-      if (variant === "c") span.dataset.g = s.glyph ? s.t : "";
-      // A name, a long glyph, a dropped comma: drawn differently from how it is typed. Its letters sit in a child, which
-      // is given no size while the word is shown as its drawing, so they take no room in any browser.
-      if (variant !== "c" && s.glyph && src !== s.t) {
-        span.dataset.g = s.t;
-        const inner = mk("span", "src"); inner.textContent = src; span.append(inner);
-      } else span.textContent = src;
+      span.textContent = src;
+      if (!s.glyph || r.letters) span.dataset.k = s.glyph ? "lacks" : "bad"; // not toki pona, or a word the font has no glyph for
+      else {
+        // Another font than nasin nanpa draws the segment spelled its own way, scaled and shifted to sit like nasin nanpa.
+        if (r.family !== FONT) { span.style.setProperty("--gf", JSON.stringify(r.family)); span.style.setProperty("--gk", r.k); span.style.setProperty("--gd", r.dy / r.k + "em"); }
+        if (letters) { span.dataset.k = "cell"; span.dataset.g = r.text; }
+        else if (r.family === FONT && r.text === src) span.dataset.k = "g"; // the typed letters are the glyph
+        else {
+          // Drawn differently from how it is typed (a name, a long glyph, a dropped comma, any word in another font):
+          // the drawing goes beside the letters, which sit in a child that is given no size while the drawing shows.
+          span.dataset.k = "rep"; span.dataset.g = r.text;
+          const inner = mk("span", "src"); inner.textContent = src; span.replaceChildren(inner);
+        }
+      }
       spans[i] = span;
       frag.append(span);
       pos = s.to;
     });
     if (pos < text.length) frag.append(text.slice(pos));
-    if (demo) frag.append(fc);
     if (text.endsWith("\n")) { const br = mk("br"); br.dataset.s = "1"; frag.append(br); }
     ed.replaceChildren(frag);
     paint();
   }
   function paint() {
-    const at = touching(), g = variant === "d" ? caretGroup() : -1;
-    segs.forEach((s, i) => {
-      const span = spans[i];
-      if (!span) return;
-      const cur = i === at, rep = !!span.firstElementChild;
+    const at = touching();
+    spans.forEach((span, i) => {
+      const cur = i === at, k = span.dataset.k;
       let c;
-      if (variant === "c") c = "cell" + (s.glyph ? "" : " bad") + (cur ? " cur" : "");
-      else if (!s.glyph) c = "w bad" + (cur ? " typing" : "");
-      else {
-        const open = variant === "a" ? cur : variant === "d" ? s.group === g : rep && cur;
-        c = open ? "w open" + (cur ? " cur" : "") : rep ? "g rep" : "g" + (cur ? " cur" : "");
-      }
+      if (letters) c = "cell" + (k === "cell" ? "" : " " + k) + (cur ? " cur" : "");
+      else if (k === "bad" || k === "lacks") c = "w " + k + (cur ? " typing" : "");
+      else if (k === "rep") c = cur ? "w open cur" : "g rep"; // at the caret it opens into its letters
+      else c = "g" + (cur ? " cur" : "");
       if (span.className !== c) span.className = c;
     });
   }
@@ -155,9 +165,9 @@
   function draw() {
     const top = ed.scrollTop;
     parse(); build();
-    ed.scrollTop = demo ? ed.scrollHeight : top;
-    lastKey = key();
-    if (focused && !demo && document.activeElement === ed) placeSel();
+    ed.scrollTop = top;
+    lastKey = key(); lastLook = look();
+    if (focused && document.activeElement === ed) placeSel();
     placePop();
   }
   // Tap a glyph: the bubble the preview had, over the glyph in the box. A second tap, a tap elsewhere or any key clears it.
@@ -165,9 +175,12 @@
     const s = tapped == null ? null : segs.find((x) => x.from === tapped), at = s && ed.querySelector('[data-from="' + tapped + '"]');
     const r = at && at.getBoundingClientRect(), b = ed.getBoundingClientRect();
     if (!at || r.bottom < b.top + 4 || r.top > b.bottom - 4) { tip.classList.remove("show"); return; }
-    const typed = text.slice(s.from, s.to), part = (cls, t) => { const n = mk("span", cls); n.textContent = t; return n; };
+    const raw = text.slice(s.from, s.to), typed = s.t[0] === "[" || s.long ? raw : bare(raw.replace(LEAD, ""));
+    const part = (cls, t) => { const n = mk("span", cls); n.textContent = t; return n; };
+    const glyph = mk("span", "wpop-glyph");
+    setGlyphs(glyph, s.t, [s]);
     tip.replaceChildren(
-      ...(s.glyph ? [part("wpop-glyph", s.t)] : []),
+      ...(s.glyph ? [glyph] : []),
       part("wpop-word", s.glyph && !s.name && !s.long && s.t[0] !== "[" ? bare(s.t) || s.t : s.t[0] === "[" && !s.name ? spaced(s.t) : typed),
       part("wpop-meaning", gloss(s)));
     tip.className = "wpop show" + (s.t[0] === "[" || s.long || !s.glyph ? " wide" : "");
@@ -195,13 +208,14 @@
   const tapEnd = () => setTap(downFrom != null && getSelection().isCollapsed && downFrom !== tapped ? downFrom : null);
   ed.addEventListener("keydown", () => { if (tapped != null) setTap(null); });
   addEventListener("pointerdown", (e) => { if (tapped != null && !ed.contains(e.target)) setTap(null); });
-  // The caret moved: repaint when that changes which word or sentence is shown as letters. The nodes stay.
-  function refresh() { const k = key(); if (k !== lastKey) { paint(); lastKey = k; } placePop(); }
+  // The caret moved: repaint when that changes which word is shown as letters. The nodes stay. The app's notice under
+  // the box leaves out the word at the caret, so it is told too.
+  function refresh() { const k = key(); if (k !== lastKey) { paint(); lastKey = k; } placePop(); markTyping(); }
 
-  // B: the letters of the glyph at the caret, in a bubble over it, with the caret's place marked.
+  // Glyphs only: the letters of the glyph at the caret, in a bubble over it, with the caret's place marked.
   function placePop() {
     placeTip();
-    const cur = variant === "b" && live() && tapped == null ? ed.querySelector(".g.cur:not(.rep)") : null;
+    const cur = !letters && live() && tapped == null ? ed.querySelector(".g.cur:not(.rep)") : null;
     pop.hidden = !cur;
     if (!cur) return;
     { const c = cur.getBoundingClientRect(), b = ed.getBoundingClientRect(); if (c.bottom < b.top + 4 || c.top > b.bottom - 4) { pop.hidden = true; return; } }
@@ -233,7 +247,7 @@
   // In a box with a set height, keep the caret in view after an edit.
   function reveal() {
     const s = getSelection();
-    if (!ed.style.height || demo || !s.rangeCount || !ed.contains(s.focusNode)) return;
+    if (!ed.style.height || !s.rangeCount || !ed.contains(s.focusNode)) return;
     const n = s.focusNode, r = s.getRangeAt(0).getClientRects()[0] || (n.nodeType === 1 ? n : n.parentElement).getBoundingClientRect();
     const b = ed.getBoundingClientRect();
     if (r.bottom > b.bottom - 10) ed.scrollTop += r.bottom - b.bottom + 10;
@@ -242,23 +256,23 @@
 
   // ---------- the grip: the box grows with the text until you pull it; then it keeps that height and scrolls ----------
   {
-    const MIN = 104, KEY = "ilo-sitelen:proto-box-h", maxH = () => Math.max(MIN, Math.round(innerHeight * 0.7));
+    const MIN = 104, maxH = () => Math.max(MIN, Math.round(innerHeight * 0.7));
     const setH = (h) => {
       h = Math.max(MIN, Math.min(maxH(), Math.round(h)));
       ed.style.height = h + "px";
       grip.setAttribute("aria-valuenow", h); grip.setAttribute("aria-valuemax", maxH());
-      try { localStorage.setItem(KEY, h); } catch {}
+      store.set("onebox-h", h);
       placePop();
     };
-    let from = null, saved = 0;
-    try { saved = +localStorage.getItem(KEY) || 0; } catch {}
+    let from = null;
+    const saved = +store.get("onebox-h", 0) || 0;
     if (saved) setH(saved);
     grip.addEventListener("pointerdown", (e) => { from = { y: e.clientY, h: ed.offsetHeight }; grip.setPointerCapture(e.pointerId); e.preventDefault(); });
     grip.addEventListener("pointermove", (e) => { if (from) setH(from.h + e.clientY - from.y); });
     for (const ev of ["pointerup", "pointercancel"]) grip.addEventListener(ev, () => { from = null; });
     grip.addEventListener("keydown", (e) => { const d = { ArrowUp: -24, ArrowDown: 24 }[e.key]; if (d) { e.preventDefault(); setH(ed.offsetHeight + d); } });
     // A double tap on the grip lets the box grow with the text again.
-    grip.addEventListener("dblclick", () => { ed.style.height = ""; try { localStorage.removeItem(KEY); } catch {} placePop(); });
+    grip.addEventListener("dblclick", () => { ed.style.height = ""; store.remove("onebox-h"); placePop(); });
     ed.addEventListener("scroll", () => placePop());
   }
   const range = () => [Math.min(selA, selB), Math.max(selA, selB)];
@@ -344,66 +358,33 @@
   // A press that turns into a scroll ends in pointercancel, not pointerup.
   addEventListener("pointercancel", () => { if (pointerDown) { pointerDown = false; downFrom = null; if (focused && readSel()) refresh(); } });
   document.addEventListener("selectionchange", () => {
-    if (composing || demo || document.activeElement !== ed || !readSel()) return;
+    if (composing || document.activeElement !== ed || !readSel()) return;
     try { nativeSel.call(textEl, ...range()); textEl.dispatchEvent(new Event("select")); } catch {}
     if (!pointerDown) refresh();
   });
-  document.getElementById("names").addEventListener("change", () => draw());
   addEventListener("resize", placePop);
 
-  // ---------- the compare page drives the frames ----------
-  let demoTimer = 0;
-  function play(str) {
-    clearInterval(demoTimer);
-    ed.blur();
-    demo = true; text = ""; selA = selB = 0; draw(); pushOut();
-    let i = 0;
-    demoTimer = setInterval(() => {
-      if (i < str.length) return apply(text.length, text.length, str[i++]);
-      clearInterval(demoTimer);
-      setTimeout(() => { demo = false; draw(); }, 1600);
-    }, 170);
-  }
-  addEventListener("message", (e) => {
-    const d = e.data || {};
-    if (typeof d.text === "string") { clearInterval(demoTimer); demo = false; text = d.text; selA = selB = text.length; draw(); pushOut(); }
-    if (typeof d.demo === "string") play(d.demo);
-    if (d.theme) { root.dataset.theme = d.theme; syncTheme(); }
-    if (d.gs) ed.style.setProperty("--gs", d.gs + "px");
-  });
-
-  // ---------- B or C from Settings: a Letters switch, on is C (letters under the glyphs), off is B ----------
-  // The choice is kept in the address, so a reload keeps it and the frames of the compare page stay apart.
-  let barLabel = null;
-  const lettersEl = mk("input", "switch");
-  lettersEl.type = "checkbox"; lettersEl.id = "letters"; lettersEl.checked = variant === "c";
+  // ---------- Settings → Letters: each word's letters under its glyph, or glyphs only ----------
   {
-    const row = mk("label", "setting"), part = (cls, t) => { const n = mk("span", cls); n.textContent = t; return n; };
+    const lettersEl = mk("input", "switch"), row = mk("label", "setting"), part = (cls, t) => { const n = mk("span", cls); n.textContent = t; return n; };
+    lettersEl.type = "checkbox"; lettersEl.id = "onebox-letters"; lettersEl.checked = letters;
     const glyph = part("setting-glyph", "lukin"); glyph.setAttribute("aria-hidden", "true");
-    row.append(glyph, part("setting-name", "Letters"), part("setting-help", "Show each word's letters under its glyph"), lettersEl);
-    document.querySelector(".opts-card").append(row);
-  }
-  lettersEl.addEventListener("change", () => {
-    variant = lettersEl.checked ? "c" : "b";
-    root.dataset.variant = variant;
-    const u = new URL(location.href); u.searchParams.set("variant", variant); history.replaceState(null, "", u);
-    if (barLabel) barLabel.textContent = variant.toUpperCase() + " — " + VARIANTS[variant];
-    draw();
-  });
-
-  // ---------- the switcher, when the page is opened on its own ----------
-  if (window.parent === window) {
-    const keys = Object.keys(VARIANTS), bar = mk("div", "pv-bar"), label = barLabel = mk("span");
-    const go = (d) => { const u = new URL(location.href); u.searchParams.set("variant", keys[(keys.indexOf(variant) + d + keys.length) % keys.length]); location.href = u; };
-    const btn = (t, d) => { const b = mk("button"); b.type = "button"; b.textContent = t; b.addEventListener("click", () => go(d)); return b; };
-    label.textContent = variant.toUpperCase() + " — " + VARIANTS[variant];
-    bar.append(btn("‹", -1), label, btn("›", 1));
-    document.body.append(bar);
-    addEventListener("keydown", (e) => {
-      if (e.target.closest?.("input, textarea, [contenteditable]")) return;
-      if (e.key === "ArrowLeft") go(-1); else if (e.key === "ArrowRight") go(1);
+    row.append(glyph, part("setting-name", "Letters"), part("setting-help", "Show each word's letters under its glyph in the box"), lettersEl);
+    document.getElementById("onebox").closest(".setting").after(row);
+    lettersEl.addEventListener("change", () => {
+      letters = lettersEl.checked;
+      store.set("onebox-letters", letters ? "1" : "0");
+      root.classList.toggle("onebox-letters", letters);
+      draw();
     });
   }
+
+  // What the app asks of the box: where the caret is (for the notice under the box), and a redraw when the font or the
+  // Names setting changed, or a font arrived. The app calls sync() with every render.
+  window.__onebox = {
+    caret: () => (focused ? range()[1] : -1),
+    sync: () => { if (look() !== lastLook) draw(); },
+  };
 
   draw();
   document.fonts.ready.then(placePop);
