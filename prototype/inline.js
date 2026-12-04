@@ -78,28 +78,26 @@
   }
   const key = () => [variant, state.names, demo, touching(), variant === "d" ? caretGroup() : 0].join("|");
 
+  // build() makes the nodes, and they depend on the text alone; paint() sets the classes, which depend on where the
+  // caret is. A caret move only repaints, so the nodes a phone's selection handles and loupe hold on to stay in place.
+  let spans = []; // the span of each seg, by its index in segs
   function build() {
     const frag = document.createDocumentFragment();
-    const at = touching(), g = variant === "d" ? caretGroup() : -1;
     let pos = 0;
+    spans = [];
     segs.forEach((s, i) => {
       if (s.from < pos) return;
       if (s.from > pos) frag.append(text.slice(pos, s.from));
-      const src = text.slice(s.from, s.to), span = mk("span"), cur = i === at;
-      span.textContent = src;
+      const src = text.slice(s.from, s.to), span = mk("span");
       span.dataset.from = s.from;
-      if (variant === "c") { span.className = "cell" + (s.glyph ? "" : " bad") + (cur ? " cur" : ""); span.dataset.g = s.glyph ? s.t : ""; }
-      else if (!s.glyph) span.className = "w bad" + (cur ? " typing" : "");
-      else {
-        const rep = src !== s.t; // a name, a long glyph, a dropped comma: drawn differently from how it is typed
-        const open = variant === "a" ? cur : variant === "d" ? s.group === g : rep && cur;
-        if (open) span.className = "w open" + (cur ? " cur" : "");
-        else if (rep) { // the letters go into a zero-size child, so they take no room in any browser
-          span.className = "g rep"; span.dataset.g = s.t;
-          const src = mk("span", "src"); src.textContent = span.textContent; span.replaceChildren(src);
-        }
-        else span.className = "g" + (cur ? " cur" : "");
-      }
+      if (variant === "c") span.dataset.g = s.glyph ? s.t : "";
+      // A name, a long glyph, a dropped comma: drawn differently from how it is typed. Its letters sit in a child, which
+      // is given no size while the word is shown as its drawing, so they take no room in any browser.
+      if (variant !== "c" && s.glyph && src !== s.t) {
+        span.dataset.g = s.t;
+        const inner = mk("span", "src"); inner.textContent = src; span.append(inner);
+      } else span.textContent = src;
+      spans[i] = span;
       frag.append(span);
       pos = s.to;
     });
@@ -107,6 +105,23 @@
     if (demo) frag.append(fc);
     if (text.endsWith("\n")) { const br = mk("br"); br.dataset.s = "1"; frag.append(br); }
     ed.replaceChildren(frag);
+    paint();
+  }
+  function paint() {
+    const at = touching(), g = variant === "d" ? caretGroup() : -1;
+    segs.forEach((s, i) => {
+      const span = spans[i];
+      if (!span) return;
+      const cur = i === at, rep = !!span.firstElementChild;
+      let c;
+      if (variant === "c") c = "cell" + (s.glyph ? "" : " bad") + (cur ? " cur" : "");
+      else if (!s.glyph) c = "w bad" + (cur ? " typing" : "");
+      else {
+        const open = variant === "a" ? cur : variant === "d" ? s.group === g : rep && cur;
+        c = open ? "w open" + (cur ? " cur" : "") : rep ? "g rep" : "g" + (cur ? " cur" : "");
+      }
+      if (span.className !== c) span.className = c;
+    });
   }
 
   // ---------- offsets in the text <-> places in the DOM ----------
@@ -174,15 +189,14 @@
     return "[" + out.join(" ") + "]" + t.replace(/^[^\]]*\]?/, "");
   }
   function setTap(from) { tapped = from; placePop(); }
-  // Read at pointerdown and acted on at pointerup (below): the box is redrawn around the caret in between, the pressed
-  // span is gone by then, and the browser sends no click for a press on an element that has left the page.
+  // Read at pointerdown and acted on at pointerup (below), once the caret has landed.
   let downFrom = null;
   ed.addEventListener("pointerdown", (e) => { const sp = e.target.closest?.("span[data-from]"); downFrom = sp ? +sp.dataset.from : null; });
   const tapEnd = () => setTap(downFrom != null && getSelection().isCollapsed && downFrom !== tapped ? downFrom : null);
   ed.addEventListener("keydown", () => { if (tapped != null) setTap(null); });
   addEventListener("pointerdown", (e) => { if (tapped != null && !ed.contains(e.target)) setTap(null); });
-  // The caret moved: redraw only when that changes which word or sentence is shown as letters.
-  function refresh() { if (key() !== lastKey) draw(); else placePop(); }
+  // The caret moved: repaint when that changes which word or sentence is shown as letters. The nodes stay.
+  function refresh() { const k = key(); if (k !== lastKey) { paint(); lastKey = k; } placePop(); }
 
   // B: the letters of the glyph at the caret, in a bubble over it, with the caret's place marked.
   function placePop() {
@@ -262,8 +276,14 @@
     e.preventDefault();
     readSel();
     let [a, b] = range();
+    const tr = e.getTargetRanges?.()[0];
+    // A suggestion from the keyboard, an autocorrection or a text replacement names the stretch it replaces. Without
+    // one, a replacement takes the word at the caret.
+    if (t === "insertText" || t === "insertReplacementText") {
+      if (tr && !tr.collapsed && ed.contains(tr.startContainer) && ed.contains(tr.endContainer)) { a = offsetOf(tr.startContainer, tr.startOffset); b = offsetOf(tr.endContainer, tr.endOffset); }
+      else if (a === b && t === "insertReplacementText") { a -= /\S*$/.exec(text.slice(0, a))[0].length; b += /^\S*/.exec(text.slice(b))[0].length; }
+    }
     if (a === b && t.startsWith("delete")) {
-      const tr = e.getTargetRanges?.()[0];
       if (t === "deleteContentBackward") a = Math.max(0, a - 1);
       else if (t === "deleteContentForward") b = Math.min(text.length, b + 1);
       else if (tr && ed.contains(tr.startContainer)) { a = offsetOf(tr.startContainer, tr.startOffset); b = offsetOf(tr.endContainer, tr.endOffset); }
@@ -321,6 +341,8 @@
   ed.addEventListener("blur", () => { focused = false; refresh(); });
   ed.addEventListener("pointerdown", () => { pointerDown = true; });
   addEventListener("pointerup", () => { if (pointerDown) { pointerDown = false; if (focused && readSel()) refresh(); tapEnd(); } });
+  // A press that turns into a scroll ends in pointercancel, not pointerup.
+  addEventListener("pointercancel", () => { if (pointerDown) { pointerDown = false; downFrom = null; if (focused && readSel()) refresh(); } });
   document.addEventListener("selectionchange", () => {
     if (composing || demo || document.activeElement !== ed || !readSel()) return;
     try { nativeSel.call(textEl, ...range()); textEl.dispatchEvent(new Event("select")); } catch {}
