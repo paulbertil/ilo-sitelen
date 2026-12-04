@@ -311,6 +311,7 @@
   ed.addEventListener("beforeinput", (e) => {
     if (e.isComposing || composing) return; // an IME writes into the DOM; the input handler reads it back
     const t = e.inputType;
+    if (t === "historyUndo" || t === "historyRedo") { e.preventDefault(); stepBack(t === "historyRedo"); return; }
     let ins;
     if (t === "insertText" || t === "insertReplacementText") ins = e.data ?? e.dataTransfer?.getData("text/plain") ?? "";
     else if (t === "insertLineBreak" || t === "insertParagraph") ins = "\n";
@@ -372,14 +373,20 @@
     e.preventDefault();
     if (ev === "cut") apply(a, b, "");
   });
-  ed.addEventListener("keydown", (e) => {
-    if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
-    e.preventDefault();
-    const from = e.shiftKey ? redo : undo, to = e.shiftKey ? undo : redo;
+  // Undo and redo run on the box's own steps. They are asked for by Ctrl/Cmd+Z, with Shift for redo, and
+  // by the browser's own undo (the Edit menu, a keyboard's undo key, a phone's gesture), which arrives in beforeinput.
+  function stepBack(again) {
+    const from = again ? redo : undo, to = again ? undo : redo;
     if (!from.length) return;
     to.push([text, selA, selB]);
     [text, selA, selB] = from.pop();
+    tapped = null;
     draw(); reveal(); pushOut();
+  }
+  ed.addEventListener("keydown", (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+    e.preventDefault();
+    stepBack(e.shiftKey);
   });
 
   ed.addEventListener("focus", () => { focused = true; setTimeout(() => { if (readSel()) refresh(); }, 0); });
