@@ -541,7 +541,6 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     </div>
     <div class="banner-actions">
       <button type="button" class="banner-btn" id="update-btn">Update</button>
-      <button type="button" class="banner-close" id="update-close" aria-label="Not now">&times;</button>
     </div>
   </aside>
   <aside class="banner" id="try-onebox" hidden>
@@ -2324,7 +2323,6 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       });
       worker.postMessage({ type: "SKIP_WAITING" });
     });
-    $("update-close").addEventListener("click", () => { banner.hidden = true; });
     sw.addEventListener("controllerchange", () => { if (asked) reload(); });
 
     window.addEventListener("load", () => {
