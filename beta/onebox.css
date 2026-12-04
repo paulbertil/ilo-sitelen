@@ -32,8 +32,10 @@ html.onebox #mirror { display: none; }
 /* A word the box draws differently from how it is typed (a name, a long glyph, any word in another font): letters
    hidden, the drawing beside them. --gf, --gk and --gd are the other font, its scale and its shift down (onebox.js).
    The empty alternative text keeps a screen reader from reading the drawing after the letters; a browser that does
-   not know that form keeps the line before it. */
-.ed .rep::before { content: attr(data-g); content: attr(data-g) / ""; font-family: var(--gf, "NasinNanpa"); font-size: calc(var(--gk, 1) * 1em); vertical-align: calc(var(--gd, 0em) * -1); }
+   not know that form keeps the line before it. The drawing does not keep the box's pre-wrap: with spaces preserved,
+   Chrome lets the non-joiners between a cartouche's words cut the font's run, and the line around the name stops
+   after the first glyph. */
+.ed .rep::before { content: attr(data-g); content: attr(data-g) / ""; white-space: normal; font-family: var(--gf, "NasinNanpa"); font-size: calc(var(--gk, 1) * 1em); vertical-align: calc(var(--gd, 0em) * -1); }
 .ed .rep .src { display: inline-block; width: 0; height: 0; overflow: hidden; white-space: pre; }
 .ed .w { font-size: 1.15rem; }
 .ed .bad:not(.typing):not(.cur) { text-decoration: underline dashed var(--danger) 2px; text-underline-offset: 4px; }
