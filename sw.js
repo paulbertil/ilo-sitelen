@@ -5,7 +5,7 @@
 // Bump CACHE with every deploy. The changed file is what makes the browser install this worker again,
 // and the page shows its Update banner once the new worker is installed and waiting. A font file's name carries its
 // version, so a new font is a new file; bump FONTS only to clear the old files out.
-const CACHE = "ilo-sitelen-v51";
+const CACHE = "ilo-sitelen-v52";
 const FONTS = "ilo-sitelen-fonts-v1";
 const PAGE = new URL("./", self.location.href).href;
 const SHELL = [
@@ -15,6 +15,9 @@ const SHELL = [
   "./icons/icon-512.png",
   "./icons/icon-maskable-512.png",
   "./icons/apple-touch-icon.png",
+  // The one box (beta, Settings → One box): small, and cached with the shell so the switch also works offline.
+  "./beta/onebox.js",
+  "./beta/onebox.css",
 ].map((p) => new URL(p, self.location.href).href);
 
 self.addEventListener("install", (event) => {
