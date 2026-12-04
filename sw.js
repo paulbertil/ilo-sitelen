@@ -1,8 +1,12 @@
 // ilo sitelen service worker: keeps the app usable offline.
-// The sitelen pona font is embedded in index.html, so caching the shell is enough.
+// The default sitelen pona font is embedded in index.html, so caching the shell is enough to start. The other fonts
+// in fonts/ (the .woff2 files, not the license texts beside them) are cached the first time the page asks for one,
+// in their own cache that outlives a new version.
 // Bump CACHE with every deploy. The changed file is what makes the browser install this worker again,
-// and the page shows its Update banner once the new worker is installed and waiting.
-const CACHE = "ilo-sitelen-v46";
+// and the page shows its Update banner once the new worker is installed and waiting. A font file's name carries its
+// version, so a new font is a new file; bump FONTS only to clear the old files out.
+const CACHE = "ilo-sitelen-v51";
+const FONTS = "ilo-sitelen-fonts-v1";
 const PAGE = new URL("./", self.location.href).href;
 const SHELL = [
   PAGE,
@@ -23,7 +27,7 @@ self.addEventListener("activate", (event) => {
   // Old caches go, and the first worker takes the pages that loaded before it existed. Neither step waits on the other.
   event.waitUntil(Promise.all([
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== FONTS).map((k) => caches.delete(k))))
       .catch(() => {}),
     self.clients.claim(),
   ]));
@@ -45,6 +49,18 @@ self.addEventListener("fetch", (event) => {
     // the one cached copy. A new version ships with a new CACHE name, and the page offers to switch once that worker
     // is installed. Other same-origin requests (og-2.png, the sitemap, a 404 route) go to the network as usual.
     const plain = url.origin + url.pathname;
+    if (plain.startsWith(new URL("./fonts/", self.location.href).href) && plain.endsWith(".woff2")) {
+      // A font file: from its cache once fetched; it only changes with a new file name or a new FONTS cache.
+      // A cache that cannot be opened or read counts as a miss: the font still comes from the network, and is not kept.
+      event.respondWith(
+        caches.open(FONTS).then((cache) => cache.match(plain).then((hit) => ({ cache, hit }))).catch(() => ({}))
+          .then(({ cache, hit }) => hit || fetch(req).then((res) => {
+            if (res.ok && cache) event.waitUntil(cache.put(plain, res.clone()).catch(() => {}));
+            return res;
+          }))
+      );
+      return;
+    }
     const isPage = req.mode === "navigate" && (plain === PAGE || plain === PAGE + "index.html");
     if (!isPage && !SHELL.includes(plain)) return;
     const key = isPage ? PAGE : plain;
