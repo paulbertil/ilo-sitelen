@@ -40,8 +40,6 @@
 <script>
 // A saved light or dark choice is applied before the first paint. Without one the CSS below follows the device.
 try { const t = localStorage.getItem("ilo-sitelen:theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}
-// Has the app been used here before? Read now, before anything is saved. The one box (beta) is offered only then.
-try { window.__back = Object.keys(localStorage).some((k) => k.startsWith("ilo-sitelen:")); } catch {}
 </script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -2255,10 +2253,10 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const oneboxEl = $("onebox");
     oneboxEl.checked = store.get("onebox", "0") === "1";
     oneboxEl.addEventListener("change", () => { store.set("onebox", oneboxEl.checked ? "1" : "0"); store.set("onebox-asked", "1"); location.reload(); });
-    // It is off until asked for. Someone who has used the app before is offered it once, in a banner, after the update
-    // that brings it; a first visit is left alone. Either answer, or a flip of the switch in Settings, ends the offer.
+    // It is off until asked for. Everyone is offered it once, in a banner, a first visit included. Either answer, or a
+    // flip of the switch in Settings, ends the offer.
     const ask = $("try-onebox"), can = window.InputEvent && "getTargetRanges" in InputEvent.prototype;
-    if (!oneboxEl.checked && window.__back && can && store.get("onebox-asked", "0") !== "1") {
+    if (!oneboxEl.checked && can &&store.get("onebox-asked", "0") !== "1") {
       ask.hidden = false;
       $("try-onebox-btn").addEventListener("click", () => { store.set("onebox-asked", "1"); store.set("onebox", "1"); location.reload(); });
       $("try-onebox-close").addEventListener("click", () => { store.set("onebox-asked", "1"); ask.hidden = true; });
