@@ -138,6 +138,9 @@ body {
   .banner.band { justify-content: center; }
   .band .banner-text { flex: 0 1 auto; }
   .band .banner-actions { margin-left: 0; }
+  /* The close button leaves the centred group for the band's right edge. */
+  .banner.band { position: relative; }
+  .band .banner-close { position: absolute; top: 0; bottom: 0; right: max(8px, env(safe-area-inset-right, 0px)); margin: 0; padding-block: 0; }
 }
 .banner-close { background: transparent; border-color: transparent; color: inherit; padding: 6px 10px; font-size: 1.4rem; line-height: 1; }
 
