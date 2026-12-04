@@ -123,9 +123,9 @@ body {
 .banner-btn:disabled { opacity: 0.7; cursor: default; }
 .banner-sin { font: 400 1.6em/1 "NasinNanpa"; vertical-align: -0.08em; margin-right: 2px; } /* the glyph sin, for "new" */
 /* The install hint is a band across the full width, above the top bar: one line, and the Install button where the
-   browser can install by itself. It sticks together with the top bar, in .stick. There is no way to close
-   it: it shows in a browser tab and never in the installed app, which is the one place the top inset would matter.
-   It does not wait for the one box offer below either, so a first visit sees it. */
+   browser can install by itself. It sticks together with the top bar, in .stick, so it has a close button: the answer
+   is remembered, and Settings keeps an Install row as the way back. It shows in a browser tab and never in the
+   installed app, which is the one place the top inset would matter. It does not wait for the one box offer below. */
 .banner.band {
   gap: 10px; border: 0; border-bottom: var(--bw) solid var(--line); border-radius: 0;
   padding: 6px max(14px, env(safe-area-inset-right, 0px)) 6px max(14px, env(safe-area-inset-left, 0px));
@@ -133,10 +133,14 @@ body {
 .band .banner-glyph { font-size: 24px; }
 .band .banner-text { display: block; flex: 1 1 0; min-width: 0; font-size: 0.86rem; line-height: 1.3; }
 .band .banner-btn { padding: 5px 12px; font-size: 0.86rem; }
+.band .banner-close { padding: 6px 12px; margin: -6px -8px -6px 0; border-width: 0; } /* a full-height target that adds no height */
 @media (min-width: 720px) {
   .banner.band { justify-content: center; }
   .band .banner-text { flex: 0 1 auto; }
   .band .banner-actions { margin-left: 0; }
+  /* The close button leaves the centred group for the band's right edge. */
+  .banner.band { position: relative; }
+  .band .banner-close { position: absolute; top: 0; bottom: 0; right: max(8px, env(safe-area-inset-right, 0px)); margin: 0; padding-block: 0; }
 }
 .banner-close { background: transparent; border-color: transparent; color: inherit; padding: 6px 10px; font-size: 1.4rem; line-height: 1; }
 
@@ -317,6 +321,9 @@ label.setting { cursor: pointer; }
 .setting-name { grid-row: 1; grid-column: 2; font-weight: 700; font-size: 1rem; line-height: 1.2; }
 .setting-help { grid-row: 2; grid-column: 2; font-size: 0.82rem; font-weight: 500; line-height: 1.35; color: var(--muted); }
 .setting .switch { grid-row: 1 / 3; grid-column: 3; }
+.setting > .btn { grid-row: 1 / 3; grid-column: 3; padding: 7px 14px; font-size: 0.9rem; }
+.setting-help svg { width: 1em; height: 1em; vertical-align: -0.15em; }
+.setting:has(+ #install-row[hidden]) { padding-bottom: 2px; } /* the last row that shows */
 .beta { margin-left: 4px; padding: 1px 6px; border: 2px solid var(--line); border-radius: 999px; font-size: 0.7rem; font-weight: 700; color: var(--muted); vertical-align: 1px; }
 .banner .beta { border-color: currentColor; color: inherit; } /* on the ochre the ink stays ink in both themes */
 /* The one box offer: the title and the close button share the first line, so the beta pill stays beside the title on
@@ -550,6 +557,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   <div class="banner-text" id="install-how"></div>
   <div class="banner-actions">
     <button type="button" class="banner-btn" id="install-btn" hidden>Install</button>
+    <button type="button" class="banner-close" id="install-close" aria-label="Not now">&times;</button>
   </div>
 </aside>
 <nav class="topbar" aria-label="ilo sitelen">
@@ -702,6 +710,12 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     <span class="setting-help">Type and see the glyphs in the same box</span>
     <input type="checkbox" class="switch" id="onebox">
   </label>
+  <div class="setting" id="install-row" hidden>
+    <span class="setting-glyph" aria-hidden="true">kama</span>
+    <span class="setting-name">Install</span>
+    <span class="setting-help" id="install-row-how"></span>
+    <button type="button" class="btn" id="install-row-btn" hidden>Install</button>
+  </div>
 </div>
 </dialog>
 <dialog class="opts peek" id="peek" aria-labelledby="peek-title">
@@ -2121,12 +2135,14 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   new MutationObserver(() => { if (sheetOpen) sheetImg.src = outEl.src; }).observe(outEl, { attributes: true, attributeFilter: ["src"] });
   sheetImg.addEventListener("load", () => { sheetPreview.scrollLeft = sheetPreview.scrollWidth; });
 
-  // ---------- install band ----------
-  // In a browser tab the band above the top bar says how to install; in the installed app it never shows. It cannot be
-  // closed, so nothing is remembered. Safari has no install prompt, there the band names the menu item. Elsewhere the
-  // band waits for the browser to offer a prompt, which it does not do once the app is installed.
-  (function installBand() {
+  // ---------- install: the band, and the row in Settings ----------
+  // In a browser tab the band above the top bar says how to install; in the installed app it never shows. Its close
+  // button is remembered, and the Install row in Settings says the same from then on. Safari has no install prompt,
+  // there both name the menu item. Elsewhere they wait for the browser to offer a prompt, which it does not do once
+  // the app is installed.
+  (function install() {
     const band = $("install"), how = $("install-how"), btn = $("install-btn");
+    const row = $("install-row"), rowHow = $("install-row-how"), rowBtn = $("install-row-btn");
     if (standalone) return;
 
     const ua = navigator.userAgent;
@@ -2134,31 +2150,41 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const shareIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg>';
     let deferred = null;
 
-    if (iOS) {
-      how.innerHTML = "Install: tap " + shareIcon + " <b>Share</b>, then <b>Add to Home Screen</b>";
-      band.hidden = false;
-    } else if (safari) {
-      how.innerHTML = "Install: click " + shareIcon + " <b>Share</b>, then <b>Add to Dock</b>";
-      band.hidden = false;
-    }
+    const offer = (inBand, inRow) => {
+      how.innerHTML = inBand;
+      rowHow.innerHTML = inRow;
+      row.hidden = false;
+      band.hidden = store.get("install-dismissed", "0") === "1";
+    };
+    const gone = () => { band.hidden = true; row.hidden = true; };
+
+    if (iOS) offer("Install: tap " + shareIcon + " <b>Share</b>, then <b>Add to Home Screen</b>", "Tap " + shareIcon + " <b>Share</b>, then <b>Add to Home Screen</b>");
+    else if (safari) offer("Install: click " + shareIcon + " <b>Share</b>, then <b>Add to Dock</b>", "Click " + shareIcon + " <b>Share</b>, then <b>Add to Dock</b>");
 
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferred = e;
-      how.textContent = "Open like an app, even offline";
       btn.hidden = false;
-      band.hidden = false;
+      rowBtn.hidden = false;
+      offer("Open like an app, even offline", "Open like an app, even offline");
     });
-    // A prompt can be shown once. Whatever the answer, the band goes until the browser offers another.
-    btn.addEventListener("click", async () => {
+    // A prompt can be shown once. Whatever the answer, the band and the row go until the browser offers another.
+    const ask = async () => {
       if (!deferred) return;
       deferred.prompt();
       await deferred.userChoice;
       deferred = null;
+      gone();
+    };
+    btn.addEventListener("click", ask);
+    rowBtn.addEventListener("click", ask);
+    $("install-close").addEventListener("click", () => {
+      store.set("install-dismissed", "1");
       band.hidden = true;
+      toast("Hidden. Install is in Settings.");
     });
     window.addEventListener("appinstalled", () => {
-      band.hidden = true;
+      gone();
       toast("Installed. Open ilo sitelen from your home screen.");
     });
   })();
