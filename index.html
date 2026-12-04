@@ -253,15 +253,22 @@ button:active, .btn:active { transform: scale(0.98); }
 /* ---- Settings: Size, Colors, Names and Lines as a list in a modal card opened from the chip in the preview frame.
    One row per setting: its glyph, its name, a line of help and the control, with a rule between rows. The page behind
    does not move: a dialog over a scrim, closed by Done, Escape or a tap on the scrim. On a wide screen it centers over
-   the app column, beside an open side column. ---- */
+   the app column, beside an open side column. A list taller than the screen scrolls inside the card, under the bar
+   with the title and Done, which stays put. The card keeps clear of the status bar and the home indicator. ---- */
 .opts {
   width: min(400px, calc(100% - 32px)); max-height: calc(100% - 32px); margin: auto; padding: 0;
+  top: env(safe-area-inset-top, 0px); bottom: env(safe-area-inset-bottom, 0px);
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   background: var(--bg); color: var(--fg); border: var(--bw) solid var(--line); border-radius: var(--radius);
   overflow: auto; overscroll-behavior: contain;
 }
 .opts::backdrop { background: rgb(0 0 0 / 0.38); }
-.opts-card { display: grid; padding: 14px 16px 16px; }
-.opts-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.opts-card { display: grid; padding: 0 16px 16px; }
+.opts-bar {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px;
+  margin: 0 -16px; padding: 14px 16px 8px; background: var(--bg); border-bottom: 2px solid transparent;
+}
+.opts[data-scrolled] .opts-bar { border-bottom-color: var(--line); }
 .opts-bar h2 { margin: 0; flex: 1; font: 700 1.15rem/1 var(--font); }
 .opts-bar .btn { padding: 8px 14px; font-size: 0.9rem; }
 /* The question before a note that is not in Recents is swapped for another: the same card, with two answers. */
@@ -1272,10 +1279,12 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   sentencesEl.addEventListener("change", () => { state.sentences = sentencesEl.checked; store.set("sentences", state.sentences ? "1" : "0"); render(); });
 
   // The settings dialog: a modal card opened from the chip in the preview frame. Done, Escape or a tap on the scrim closes
-  // it (Escape is the dialog's own cancel), and the dialog hands focus back to the chip. The card fills the dialog, so a
-  // tap on the dialog itself is the scrim.
+  // it (Escape is the dialog's own cancel), and the dialog hands focus back to the chip. A tap outside the card's box is
+  // the scrim. The list scrolls inside the card when it is taller than the screen: it opens at the top, and the bar
+  // gets a rule under it once rows have slid beneath.
   const optsEl = $("opts"), optsBtn = $("opts-btn");
-  optsBtn.addEventListener("click", () => { optsEl.showModal(); syncFontPick(); for (const f of FONTS) loadFont(f.id); });
+  optsEl.addEventListener("scroll", () => optsEl.toggleAttribute("data-scrolled", optsEl.scrollTop > 0), { passive: true });
+  optsBtn.addEventListener("click", () => { optsEl.showModal(); optsEl.scrollTop = 0; syncFontPick(); for (const f of FONTS) loadFont(f.id); });
 
   // Font: a card per font, each drawing the first few words of the message in it, so the three can be compared.
   // As many words as fit the card's shape, at least one. The cards are drawn while the dialog is open, and again as
@@ -1351,7 +1360,11 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     if (again.length) renderShelf(); // the cards that said a font couldn't load say it is loading again
   });
   $("opts-done").addEventListener("click", () => optsEl.close());
-  optsEl.addEventListener("click", (e) => { if (e.target === optsEl) optsEl.close(); });
+  optsEl.addEventListener("click", (e) => {
+    if (e.target !== optsEl) return;
+    const r = optsEl.getBoundingClientRect(); // the dialog's own scrollbar is inside the box, and is not the scrim
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) optsEl.close();
+  });
 
   // The caret or selection the box last had, so a tapped cheat sheet tile lands there. Null until the user places one,
   // and again once Recents or New swaps the text; a tap then appends at the end. Registered before the input handler

@@ -427,12 +427,12 @@
   });
   addEventListener("resize", placePop);
 
-  // ---------- Settings → Letters: each word's letters under its glyph, or glyphs only ----------
+  // ---------- Settings → Letters: each word's letters under its glyph, or glyphs only. It belongs to the one box, so
+  // it sits under One box as its sub-setting: no glyph and no rule of its own, set in under the name. ----------
   {
-    const lettersEl = mk("input", "switch"), row = mk("label", "setting"), part = (cls, t) => { const n = mk("span", cls); n.textContent = t; return n; };
+    const lettersEl = mk("input", "switch"), row = mk("label", "setting setting-sub"), part = (cls, t) => { const n = mk("span", cls); n.textContent = t; return n; };
     lettersEl.type = "checkbox"; lettersEl.id = "onebox-letters"; lettersEl.checked = letters;
-    const glyph = part("setting-glyph", "lukin"); glyph.setAttribute("aria-hidden", "true");
-    row.append(glyph, part("setting-name", "Letters"), part("setting-help", "Show each word's letters under its glyph in the box"), lettersEl);
+    row.append(part("setting-name", "Letters"), part("setting-help", "Show each word's letters under its glyph"), lettersEl);
     document.getElementById("onebox").closest(".setting").after(row);
     lettersEl.addEventListener("change", () => {
       letters = lettersEl.checked;

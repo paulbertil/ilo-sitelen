@@ -8,6 +8,9 @@ html.onebox #mirror { display: none; }
 .ed-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
 .ed-bar .opts-btn, .ed-bar .actions { position: static; }
 .ed-bar-left { display: flex; align-items: center; gap: 6px; }
+/* Settings → Letters, the sub-setting of One box: under it with no rule between, set in to line up with its name. */
+.setting-sub { border-top: 0; padding-top: 0; padding-left: 34px; }
+.setting-sub .setting-name { font-size: 0.92rem; }
 .ed-shell:focus-within { outline: var(--bw) solid var(--accent); outline-offset: 3px; }
 .ed {
   --gs: 28px;
