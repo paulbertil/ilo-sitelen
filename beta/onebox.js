@@ -290,16 +290,16 @@
       h = Math.max(MIN, Math.min(maxH(), Math.round(h)));
       ed.style.height = h + "px";
       grip.setAttribute("aria-valuenow", h); grip.setAttribute("aria-valuemax", maxH());
-      store.set("onebox-h", h);
       placePop();
     };
+    const keep = () => store.set("onebox-h", parseInt(ed.style.height)); // saved when a pull ends, not with every move
     let from = null;
     const saved = +store.get("onebox-h", 0) || 0;
     if (saved) setH(saved);
     grip.addEventListener("pointerdown", (e) => { from = { y: e.clientY, h: ed.offsetHeight }; grip.setPointerCapture(e.pointerId); e.preventDefault(); });
     grip.addEventListener("pointermove", (e) => { if (from) setH(from.h + e.clientY - from.y); });
-    for (const ev of ["pointerup", "pointercancel"]) grip.addEventListener(ev, () => { from = null; });
-    grip.addEventListener("keydown", (e) => { const d = { ArrowUp: -24, ArrowDown: 24 }[e.key]; if (d) { e.preventDefault(); setH(ed.offsetHeight + d); } });
+    for (const ev of ["pointerup", "pointercancel"]) grip.addEventListener(ev, () => { if (from && ed.style.height) keep(); from = null; });
+    grip.addEventListener("keydown", (e) => { const d = { ArrowUp: -24, ArrowDown: 24 }[e.key]; if (d) { e.preventDefault(); setH(ed.offsetHeight + d); keep(); } });
     // A double tap on the grip lets the box grow with the text again.
     grip.addEventListener("dblclick", () => { ed.style.height = ""; store.remove("onebox-h"); placePop(); });
     ed.addEventListener("scroll", () => placePop());
