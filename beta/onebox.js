@@ -14,7 +14,7 @@
   try { probeEl.contentEditable = "plaintext-only"; } catch {} // browsers without it throw here; "true" does for them
   if (!app || !("onbeforeinput" in probeEl) || !window.InputEvent || !("getTargetRanges" in InputEvent.prototype)) return;
 
-  const { parseLine, state, store, textEl, gloss, bare, runFor, setGlyphs, markTyping, WORDS, LEAD, FONT } = app;
+  const { parseLine, state, store, textEl, gloss, bare, runFor, setGlyphs, markTyping, preview, WORDS, LEAD, FONT } = app;
   const root = document.documentElement;
   let letters = store.get("onebox-letters", "0") === "1"; // each word's letters under its glyph, or glyphs only
 
@@ -29,7 +29,8 @@
     autocapitalize: "off", autocorrect: "off", spellcheck: "false", translate: "no" })) ed.setAttribute(k, v);
   ed.dataset.placeholder = textEl.placeholder;
   pop.hidden = true; pop.setAttribute("aria-hidden", "true");
-  // The settings chip and the send chips move from the preview frame to a row under the box; the preview section goes.
+  // The settings chip and the send chips move from the preview frame to a row under the box; the preview section goes,
+  // and a Preview chip in that row opens the image in a card instead.
   // The grip moves into the box's corner as a copy, which leaves the textarea's listeners behind.
   const bar = mk("div", "ed-bar"), oldGrip = document.getElementById("grip"), grip = oldGrip.cloneNode(true);
   oldGrip.remove();
@@ -38,7 +39,14 @@
   const undoEl = mk("button", "opts-btn ed-undo"), barLeft = mk("div", "ed-bar-left");
   undoEl.type = "button"; undoEl.hidden = true; undoEl.title = "Undo"; undoEl.setAttribute("aria-label", "Undo");
   undoEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
+  // Preview, right after Copy: the box shows the glyphs, not the image that is sent, so this opens the image
+  // itself, with its size, colors and lines, in a card (the app's, in index.html).
+  const peekEl = mk("button", "round");
+  peekEl.type = "button"; peekEl.title = "Preview"; peekEl.setAttribute("aria-label", "Preview image"); peekEl.setAttribute("aria-haspopup", "dialog"); peekEl.setAttribute("aria-controls", "peek");
+  peekEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>';
+  peekEl.addEventListener("click", preview);
   barLeft.append(document.getElementById("opts-btn"), undoEl);
+  document.getElementById("copy").after(peekEl);
   bar.append(barLeft, document.querySelector(".actions"));
   const tip = mk("div", "wpop"); // the app's own bubble for a tapped glyph: the glyph big, the word, its meaning
   tip.setAttribute("aria-hidden", "true");
