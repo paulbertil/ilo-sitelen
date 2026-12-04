@@ -218,6 +218,10 @@ textarea::placeholder { color: var(--muted); opacity: 0.7; }
    glyph shows it big with the word and its meaning. The image sits in a wrap so the ring can be laid over it; the overlay
    lets taps and the long press through to the image. */
 .out-wrap { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
+/* A transparent image lies on a checkerboard in its own palette's shades wherever the app shows it: the ink reads on
+   it, and the squares say that no background comes along. The squares are the page's, not the image's. */
+html[data-clear="night"] :is(#out, #peek-img, #sheet-img), .card-img img[data-clear="night"] { background: repeating-conic-gradient(#2e3735 0 25%, #1b2120 0 50%) 0 0 / 16px 16px; }
+html[data-clear="paper"] :is(#out, #peek-img, #sheet-img), .card-img img[data-clear="paper"] { background: repeating-conic-gradient(#e2e2e2 0 25%, #ffffff 0 50%) 0 0 / 16px 16px; }
 #out.waiting { opacity: 0.4; } /* the chosen font is on its way; the last image stands dimmed until it arrives */
 .out-ring { position: absolute; inset: var(--bw); pointer-events: none; }
 .ring { position: absolute; box-sizing: border-box; border: 3px solid var(--accent); background: rgba(232, 197, 131, 0.28); border-radius: 12px; opacity: 0; transition: left .14s, top .14s, width .14s, height .14s, opacity .15s; }
@@ -672,6 +676,12 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     <span class="setting-help">Ink and background of the image</span>
     <div class="seg" role="group" aria-labelledby="style-name" id="style"></div>
   </div>
+  <label class="setting">
+    <span class="setting-glyph" aria-hidden="true">kon</span>
+    <span class="setting-name">Transparent</span>
+    <span class="setting-help">No background, only the ink</span>
+    <input type="checkbox" class="switch" id="clear">
+  </label>
   <div class="setting">
     <span class="setting-glyph" aria-hidden="true">sitelen</span>
     <span class="setting-name" id="font-name">Font</span>
@@ -989,6 +999,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const state = {
     size: store.get("size", "s"),
     style: store.get("style", AUTO),
+    clear: store.get("clear", "0") === "1", // no background behind the ink
     names: store.get("names", "1") === "1",
     sentences: store.get("sentences", "1") === "1",
     font: store.get("font", "nasin"),
@@ -1140,7 +1151,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     return lines;
   }
 
-  // Draws one message on a fresh canvas with the given size, style, names and sentences settings.
+  // Draws one message on a fresh canvas with the given size, style, names and sentences settings. With clear, the
+  // background is left out: the canvas stays transparent under the palette's ink.
   function paint(text, opts) {
     const lines = parseText(text, opts);
     const st = STYLES.find((s) => s.id === styleId(opts.style)) || STYLES[0];
@@ -1156,8 +1168,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const extra = rows.reduce((n, r) => n + r.up + r.down, 0);
     c.height = Math.ceil(rows.length * lineH - (lineH - size * 1.1) + pad * 2 + extra);
     const g = c.getContext("2d");
-    g.fillStyle = st.bg;
-    g.fillRect(0, 0, c.width, c.height);
+    if (!opts.clear) { g.fillStyle = st.bg; g.fillRect(0, 0, c.width, c.height); }
+    c.clear = opts.clear ? st.id : ""; // the palette whose checkerboard goes behind a transparent image
     g.fillStyle = st.ink;
     if (empty) g.globalAlpha = 0.25;
     g.textBaseline = "middle";
@@ -1213,6 +1225,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       if (currentUrl) URL.revokeObjectURL(currentUrl);
       currentUrl = URL.createObjectURL(blob);
       outEl.src = currentUrl;
+      if (c.clear) document.documentElement.dataset.clear = c.clear; else delete document.documentElement.dataset.clear;
       saveLink.href = currentUrl;
       resolve(blob);
       if (pendingPaint) { pendingPaint.resolve(blob); pendingPaint = null; }
@@ -1312,6 +1325,11 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     setStyle(b.dataset.v); render();
   });
 
+  const clearEl = $("clear");
+  clearEl.checked = state.clear;
+  function setClear(on) { state.clear = on; store.set("clear", on ? "1" : "0"); clearEl.checked = on; }
+  clearEl.addEventListener("change", () => { setClear(clearEl.checked); render(); });
+
   const namesEl = $("names");
   namesEl.checked = state.names;
   namesEl.addEventListener("change", () => { state.names = namesEl.checked; store.set("names", state.names ? "1" : "0"); render(); });
@@ -1347,7 +1365,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     if (!optsEl.open || !fontsReady) return;
     // Cut at segment ends, not at spaces: a cartouche or a long glyph with spaces in it, [mama ala], stays whole.
     const line = textEl.value.split("\n").find((l) => parseLine(l, state.names).length) || "toki pona li pona";
-    const ends = parseLine(line, state.names), o = { ...state, size: "s", sentences: true, font: "nasin" };
+    const ends = parseLine(line, state.names), o = { ...state, size: "s", sentences: true, font: "nasin", clear: false };
     const first = (n) => line.slice(ends[0].from, ends[n - 1].to);
     let n = 1;
     while (n < Math.min(ends.length, 5)) {
@@ -1493,6 +1511,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const settingsOf = (r) => ({
     size: SIZES[r.size] ? r.size : "s",
     style: STYLES.some((s) => s.id === r.style) ? r.style : "night",
+    clear: r.clear === true,
     names: r.names !== false,
     sentences: r.sentences !== false,
     font: FONTS.some((f) => f.id === r.font) ? r.font : "nasin",
@@ -1501,7 +1520,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // The message and settings the preview holds now, as a recent. The image is only ever in the chosen font (render()
   // waits for one on its way, and a failed one has gone back to nasin nanpa), so the font is the setting.
   function recentNow() {
-    return { text: textEl.value.trim(), size: state.size, style: styleId(state.style), names: state.names, sentences: state.sentences, font: state.font };
+    return { text: textEl.value.trim(), size: state.size, style: styleId(state.style), clear: state.clear, names: state.names, sentences: state.sentences, font: state.font };
   }
   function recordRecent(e = recentNow()) {
     // A recent copied again (copyRecent) comes with its own font and keeps it, even while that font is still loading;
@@ -1509,7 +1528,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     if (!e.text) return;
     const i = recents.findIndex((r) => r.text === e.text);
     if (i >= 0) recents.splice(i, 1);
-    recents.unshift({ text: e.text, size: e.size, style: e.style, names: e.names, sentences: e.sentences, font: e.font, at: Date.now() });
+    recents.unshift({ text: e.text, size: e.size, style: e.style, clear: e.clear === true, names: e.names, sentences: e.sentences, font: e.font, at: Date.now() });
     if (recents.length > RECENTS_MAX) recents.length = RECENTS_MAX;
     saveRecents();
     renderShelf();
@@ -1529,7 +1548,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     if (!thumbs.has(key)) {
       if (thumbs.size > 2 * RECENTS_MAX) thumbs.clear();
       const c = paint(r.text, o);
-      thumbs.set(key, { url: c.toDataURL("image/png"), w: c.width, h: c.height, ...c.fold });
+      thumbs.set(key, { url: c.toDataURL("image/png"), w: c.width, h: c.height, clear: c.clear, ...c.fold });
     }
     return thumbs.get(key);
   }
@@ -1618,7 +1637,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       // No thumbnail: the note's font is on its way or could not load. The button then holds a line saying which, so it
       // keeps a size to tap; opening the note asks for the font again (openRecent).
       const th = thumbOf(r), rf = fontOf(settingsOf(r).font);
-      const face = th ? el("img", { src: th.url, alt: "" })
+      const face = th ? el("img", { src: th.url, alt: "", "data-clear": th.clear })
         : el("span", { class: "card-wait" }, failed.has(rf.id) ? rf.name + " couldn't load. Tap to try again." : "Loading " + rf.name + "…");
       const more = el("button", { class: "card-more", type: "button", "aria-expanded": "false", onclick: () => {
         if (unfolded.has(r.text)) unfolded.delete(r.text); else unfolded.add(r.text);
@@ -1716,7 +1735,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     store.set("size", state.size);
     store.set("names", state.names ? "1" : "0"); store.set("sentences", state.sentences ? "1" : "0");
     failed.delete(o.font); // opening it asks for its font again; render() waits for it
-    setStyle(o.style); setFont(o.font);
+    setStyle(o.style); setClear(o.clear); setFont(o.font);
     syncSize(); namesEl.checked = state.names; sentencesEl.checked = state.sentences;
     render(); syncActive();
     if (!wide.matches) setShelf(false);
@@ -1780,8 +1799,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 
   // ---------- recents on another device: a link that carries them ----------
   // "Export" packs the list (text, settings and time of each entry, never the images) into the
-  // fragment of a link to this page: a version digit, then the JSON rows deflated and base64url-encoded. The font is
-  // the last column, added after the first links went out: a row without it is a nasin nanpa note. A fragment
+  // fragment of a link to this page: a version digit, then the JSON rows deflated and base64url-encoded. The font and
+  // then Transparent are the last columns, added after the first links went out: a row without them is a nasin nanpa
+  // note with its background. A fragment
   // never leaves the browser. Opening the link here, or pasting it into the field under Recents, offers to keep both
   // lists or to replace this one. The paste field matters on iOS: a tapped link opens in Safari, whose storage the
   // Home Screen app does not share, so there the link has to be carried over by hand.
@@ -1791,7 +1811,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   };
   const through = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
   async function packRecents(list) {
-    const rows = list.map((r) => { const o = settingsOf(r); return [r.text, o.size, o.style, o.names ? 1 : 0, o.sentences ? 1 : 0, r.at, o.font]; });
+    const rows = list.map((r) => { const o = settingsOf(r); return [r.text, o.size, o.style, o.names ? 1 : 0, o.sentences ? 1 : 0, r.at, o.font, o.clear ? 1 : 0]; });
     const bytes = new TextEncoder().encode(JSON.stringify(rows));
     if (typeof CompressionStream === "function") return "1" + b64u.enc(await through(bytes, new CompressionStream("deflate")));
     return "0" + b64u.enc(bytes);
@@ -1807,7 +1827,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const out = [];
     for (const t of rows) {
       if (!Array.isArray(t) || typeof t[0] !== "string" || !t[0].trim() || typeof t[5] !== "number") continue;
-      out.push({ text: t[0].slice(0, 4000), ...settingsOf({ size: t[1], style: t[2], names: t[3] !== 0, sentences: t[4] !== 0, font: t[6] }), at: t[5] });
+      out.push({ text: t[0].slice(0, 4000), ...settingsOf({ size: t[1], style: t[2], names: t[3] !== 0, sentences: t[4] !== 0, font: t[6], clear: t[7] === 1 }), at: t[5] });
     }
     return out.slice(0, RECENTS_MAX);
   }
