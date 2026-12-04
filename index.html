@@ -123,7 +123,8 @@ body {
 .banner-sin { font: 400 1.6em/1 "NasinNanpa"; vertical-align: -0.08em; margin-right: 2px; } /* the glyph sin, for "new" */
 /* The install hint is a band across the full width, above the top bar: one line, and the Install button where the
    browser can install by itself. It scrolls away with the page, and the top bar still sticks. There is no way to close
-   it: it shows in a browser tab and never in the installed app, which is the one place the top inset would matter. */
+   it: it shows in a browser tab and never in the installed app, which is the one place the top inset would matter.
+   It does not wait for the one box offer below either, so a first visit sees it. */
 .banner.band {
   gap: 10px; border: 0; border-bottom: var(--bw) solid var(--line); border-radius: 0;
   padding: 6px max(14px, env(safe-area-inset-right, 0px)) 6px max(14px, env(safe-area-inset-left, 0px));
@@ -136,7 +137,6 @@ body {
   .band .banner-text { flex: 0 1 auto; }
   .band .banner-actions { margin-left: 0; }
 }
-html:has(#try-onebox:not([hidden])) #install { display: none; } /* one offer at a time: Install waits for the answer */
 .banner-close { background: transparent; border-color: transparent; color: inherit; padding: 6px 10px; font-size: 1.4rem; line-height: 1; }
 
 /* Top bar: the panel button at the top left, the name beside it. Sticky, and it carries the phone's top inset. */
