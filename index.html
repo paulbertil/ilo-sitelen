@@ -108,7 +108,7 @@ body {
 /* Focus: an ochre ring a little way out from the edge, so it reads on the ochre controls too. */
 :is(button, .btn, textarea, .switch, .sheet-q, .s-paste):focus-visible { outline: var(--bw) solid var(--accent); outline-offset: 3px; }
 
-/* Banners at the top of the column: the Update offer when a new version is waiting, and the one box offer. */
+/* Banners at the top of the column: the Update offer when a new version is waiting, or else the one box offer. */
 .banner {
   display: flex; align-items: center; gap: 12px;
   background: var(--accent); color: var(--accent-ink);
@@ -327,6 +327,8 @@ label.setting { cursor: pointer; }
 #try-onebox .banner-text > span { grid-area: 2 / 1; }
 #try-onebox-close { grid-area: 1 / 2; justify-self: end; padding: 2px 10px; margin-right: -6px; }
 #try-onebox-btn { grid-area: 2 / 2; }
+/* One offer at a time: while an update is offered the one box offer steps aside. It is back after the reload. */
+#update:not([hidden]) ~ #try-onebox { display: none; }
 .setting .seg { grid-row: 3; grid-column: 1 / -1; margin-top: 10px; }
 /* Size and Colors: an outlined pill of three equal buttons that fills the row, so it fits a small phone, the chosen one filled ochre. */
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 4px; border: var(--bw) solid var(--line); border-radius: 999px; }
