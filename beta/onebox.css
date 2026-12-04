@@ -54,7 +54,8 @@ html:not(.onebox-letters) .ed .g.cur { background: rgba(232, 197, 131, 0.5); box
 html.onebox-letters .ed { font-size: 1rem; line-height: 1.3; }
 .ed .cell { font-size: 0.85rem; }
 .ed .cell { display: inline-block; text-align: center; min-width: calc(var(--gs) * 0.9); margin: 0 1px 10px; color: var(--muted); white-space: nowrap; border-radius: 8px; }
-.ed .cell::before { content: attr(data-g); content: attr(data-g) / ""; display: block; position: relative; top: var(--gd, 0em); font: 400 calc(var(--gs) * var(--gk, 1))/1 var(--gf, "NasinNanpa"); line-height: calc(var(--gs) * 1.2); height: calc(var(--gs) * 1.2); color: var(--fg); }
+/* The glyph is taken out of the editable text like the drawing above, for the same cartouche line. */
+.ed .cell::before { content: attr(data-g); content: attr(data-g) / ""; display: block; -webkit-user-modify: read-only; white-space: nowrap; position: relative; top: var(--gd, 0em); font: 400 calc(var(--gs) * var(--gk, 1))/1 var(--gf, "NasinNanpa"); line-height: calc(var(--gs) * 1.2); height: calc(var(--gs) * 1.2); color: var(--fg); }
 /* No glyph to show: an empty slot. Red and dashed for a word outside toki pona, grey and dotted for one the font
    lacks, and neither while the word is still being typed. */
 .ed .cell.bad::before, .ed .cell.lacks::before { content: ""; top: 0; height: calc(var(--gs) * 0.9); margin: calc(var(--gs) * 0.15) 2px; border: 2px dashed transparent; border-radius: 8px; }
