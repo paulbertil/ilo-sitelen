@@ -298,6 +298,15 @@
     ed.addEventListener("scroll", () => placePop());
   }
   const range = () => [Math.min(selA, selB), Math.max(selA, selB)];
+  // Where the character before (dir -1) or after (dir 1) a place in the text ends. A character is what a reader sees
+  // as one: an emoji or a UCSUR glyph is two code units, or more with its joiners, and Backspace takes all of it.
+  const graphemes = Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+  function charEdge(o, dir) {
+    const s = dir < 0 ? text.slice(Math.max(0, o - 64), o) : text.slice(o, o + 64);
+    if (!s) return o;
+    const parts = graphemes ? [...graphemes.segment(s)].map((g) => g.segment) : [...s]; // without Segmenter: code points
+    return o + dir * parts[dir < 0 ? parts.length - 1 : 0].length;
+  }
 
   ed.addEventListener("beforeinput", (e) => {
     if (e.isComposing || composing) return; // an IME writes into the DOM; the input handler reads it back
@@ -320,8 +329,8 @@
       else if (a === b && t === "insertReplacementText") { a -= /\S*$/.exec(text.slice(0, a))[0].length; b += /^\S*/.exec(text.slice(b))[0].length; }
     }
     if (a === b && t.startsWith("delete")) {
-      if (t === "deleteContentBackward") a = Math.max(0, a - 1);
-      else if (t === "deleteContentForward") b = Math.min(text.length, b + 1);
+      if (t === "deleteContentBackward") a = charEdge(a, -1);
+      else if (t === "deleteContentForward") b = charEdge(b, 1);
       else if (tr && ed.contains(tr.startContainer)) { a = offsetOf(tr.startContainer, tr.startOffset); b = offsetOf(tr.endContainer, tr.endOffset); }
       if (a === b && /Backward/.test(t)) a = text.slice(0, a).search(/\S+\s*$/) < 0 ? 0 : text.slice(0, a).search(/\S+\s*$/);
     }
