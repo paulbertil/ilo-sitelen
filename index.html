@@ -1917,6 +1917,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // re-reads where the caret is.
   function textChanged() { undo = []; if (sheetOpen) syncSheet(); }
   function putText(value, sel) {
+    window.__onebox?.edit(sel); // the one box (beta): this write is a step its Undo can take back
     textEl.value = value; lastSel = sel;
     store.set("text", value); scheduleRender(); syncActive();
     // The wide palette hands the caret back to the box after every tap, so typing and tapping alternate.

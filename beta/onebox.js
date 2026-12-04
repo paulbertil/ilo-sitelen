@@ -66,11 +66,23 @@
   let tapped = null; // where the tapped word starts in the text, while its bubble is up
   let undo = [], redo = [], lastPush = 0;
 
-  // The app sets the textarea itself (Recents, New, the cheat sheet): follow it.
+  // The app sets the textarea itself (Recents, New, the cheat sheet): follow it. Another note's text starts with no
+  // steps to take back. A tap on a cheat-sheet tile is an edit of this text: the app says so first (__onebox.edit,
+  // below), and then the write is one more step, with the caret where the app puts it.
+  let appEdit = null;
   Object.defineProperty(textEl, "value", {
     configurable: true,
     get() { return valueDesc.get.call(textEl); },
-    set(v) { valueDesc.set.call(textEl, v); if (v !== text) { tapped = null; text = v; selA = selB = text.length; undo = []; redo = []; draw(); } },
+    set(v) {
+      const edit = appEdit;
+      appEdit = null;
+      valueDesc.set.call(textEl, v);
+      if (v === text) return;
+      if (edit) remember(" "); else undo = [];
+      redo = []; lastPush = 0; tapped = null; text = v; // lastPush: typing right after this is a step of its own
+      [selA, selB] = edit && edit.sel ? edit.sel.map((o) => Math.min(o, text.length)) : [text.length, text.length];
+      draw();
+    },
   });
   textEl.focus = (o) => ed.focus(o);
   textEl.setSelectionRange = (a, b) => { nativeSel.call(textEl, a, b); selA = a; selB = b; draw(); };
@@ -239,9 +251,9 @@
     try { nativeSel.call(textEl, Math.min(selA, selB), Math.max(selA, selB)); } catch {}
     textEl.dispatchEvent(new Event("input", { bubbles: true }));
   }
-  function remember(ins) {
+  function remember(ins, a = selA, b = selB) {
     const now = Date.now();
-    if (now - lastPush > 700 || /\s/.test(ins || " ")) { undo.push([text, selA, selB]); if (undo.length > 200) undo.shift(); }
+    if (now - lastPush > 700 || /\s/.test(ins || " ")) { undo.push([text, a, b]); if (undo.length > 200) undo.shift(); }
     lastPush = now; redo = [];
   }
   function apply(a, b, ins) {
@@ -354,9 +366,12 @@
         else { if (c.nodeName === "DIV" && out && !out.endsWith("\n")) out += "\n"; walk(c); }
       }
     })(ed);
+    // The DOM has the edit in it already, and the selection is where the edit left it. The step to take back is the
+    // text and the selection from before: selA and selB still hold those, since they are not read while composing.
+    const a0 = selA, b0 = selB;
     readSel();
     if (out === text) return;
-    remember(" ");
+    remember(" ", a0, b0);
     tapped = null;
     text = out;
     draw(); reveal(); pushOut();
@@ -387,7 +402,7 @@
     if (!from.length) return;
     to.push([text, selA, selB]);
     [text, selA, selB] = from.pop();
-    tapped = null;
+    tapped = null; lastPush = 0; // typing right after a step back is a step of its own, not part of the one before
     draw(); reveal(); pushOut();
   }
   // The press must not take the caret out of the box: on a phone that would close the keyboard.
@@ -427,10 +442,12 @@
     });
   }
 
-  // What the app asks of the box: where the caret is (for the notice under the box), and a redraw when the font or the
-  // Names setting changed, or a font arrived. The app calls sync() with every render.
+  // What the app asks of the box: where the caret is (for the notice under the box), a redraw when the font or the
+  // Names setting changed, or a font arrived (the app calls sync() with every render), and to take its next write to
+  // the textarea as an edit, with the caret at sel, that Undo can take back (edit(), from the cheat sheet).
   window.__onebox = {
     caret: () => (focused ? range()[1] : -1),
+    edit: (sel) => { appEdit = { sel }; },
     sync: () => { if (look() !== lastLook) draw(); },
   };
 
