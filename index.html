@@ -296,11 +296,16 @@ button:active, .btn:active { transform: scale(0.98); }
 .peek-stage { display: grid; place-items: center; margin-top: 4px; }
 .peek-stage img { display: block; max-width: 100%; height: auto; border: var(--bw) solid var(--line); border-radius: 14px; -webkit-touch-callout: default; }
 .peek-stage img.waiting { opacity: 0.4; }
-/* Under the image: Copy at the right, as on the page. Where the clipboard is closed, a line beside it says how to copy by hand. */
-.peek-acts { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; }
-.peek-acts button { height: 42px; padding: 0 14px; font-size: 0.9rem; flex: none; }
+/* Under the image: Dark and White at the left, Copy at the right, as on the page. The pair shows the image in the other
+   palette for this one copy and leaves the Colors setting alone. On a narrow phone Copy image shortens to Copy to make room.
+   Where the clipboard is closed, a line under the image says how to copy by hand. */
+.peek-acts { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.peek-acts > button { height: 42px; padding: 0 14px; font-size: 0.9rem; flex: none; }
 .peek-acts svg { width: 18px; height: 18px; flex: none; }
-.peek-note { margin: 0; flex: 1; color: var(--muted); font-size: 0.82rem; line-height: 1.35; }
+.seg.peek-seg { grid-template-columns: repeat(2, auto); }
+.seg.peek-seg button { min-height: 28px; padding: 0 12px 0 8px; }
+@media (max-width: 419px) { .peek-rest { display: none; } }
+.peek-note { margin: 10px 0 0; color: var(--muted); font-size: 0.82rem; line-height: 1.35; }
 /* The question before a note that is not in Recents is swapped for another: the same card, with two answers. */
 .ask-card { display: grid; gap: 6px; padding: 18px 16px 16px; }
 .ask-card h2 { margin: 0; font: 700 1.15rem/1.2 var(--font); }
@@ -722,9 +727,10 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 <div class="opts-card">
   <div class="opts-bar"><h2 id="peek-title">Preview</h2><button type="button" class="btn" id="peek-done">Done</button></div>
   <div class="peek-stage"><img id="peek-img" alt="Your message written in sitelen pona"></div>
+  <p class="peek-note" id="peek-note" role="status" hidden>Copying isn't allowed here. Press and hold the image, then tap Copy.</p>
   <div class="peek-acts">
-    <p class="peek-note" id="peek-note" role="status" hidden>Copying isn't allowed here. Press and hold the image, then tap Copy.</p>
-    <button class="primary" id="peek-copy" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy image</button>
+    <div class="seg peek-seg" id="peek-style" role="group" aria-label="Colors, for this copy only"></div>
+    <button class="primary" id="peek-copy" type="button" aria-label="Copy image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy<span class="peek-rest"> image</span></span></button>
   </div>
 </div>
 </dialog>
@@ -1254,15 +1260,23 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 
   function blobNow() { return currentBlob ? Promise.resolve(currentBlob) : renderPromise; }
 
-  // Copy, from the chip or from the Preview card. Says whether the clipboard took the image.
-  async function copyImage(quiet) {
+  // The image in another palette, for the Preview card's Dark and White: painted once the image itself is ready, so a
+  // font still on its way has arrived (or failed, and the setting gone back to nasin nanpa) by then.
+  function blobIn(style) {
+    return Promise.resolve(blobNow()).then(() => new Promise((resolve) => paint(textEl.value, { ...state, style }).toBlob(resolve, "image/png")));
+  }
+
+  // Copy, from the chip or from the Preview card. Says whether the clipboard took the image. The card can ask for the
+  // other palette (style) for this one copy; the Colors setting stays as it is, and the recent is saved in the setting's palette.
+  async function copyImage(quiet, style) {
+    const png = style ? blobIn(style) : blobNow();
     // Recorded once the image is in hand, whether or not the clipboard takes it: a font still on its way may fail, and
     // the image is then in nasin nanpa, which is what the recent should say.
-    Promise.resolve(blobNow()).then((blob) => { if (blob) recordRecent(); });
+    Promise.resolve(png).then((blob) => { if (blob) recordRecent(); });
     try {
       if (!window.ClipboardItem || !navigator.clipboard?.write) throw new Error("unsupported");
       // Safari wants the promise handed over synchronously inside the tap.
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": blobNow() })]);
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
       toast("Copied. Paste it in your chat.");
       return true;
     } catch {
@@ -1432,17 +1446,45 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // Preview, for the one box (beta), which shows no image on the page: its chip beside Copy opens the image in a
   // card like the settings', closed the same ways. The image is the one Copy, Share and Save send, and follows it
   // while the card is open: a font still on its way shows the last image dimmed until it arrives, as the preview does.
-  const peekEl = $("peek"), peekImg = $("peek-img");
+  // Dark and White under the image show it in the other palette, for this card only: Copy (and a press on the image)
+  // then sends what the card shows. The Colors setting is not touched, and the card opens on it again next time.
+  const peekEl = $("peek"), peekImg = $("peek-img"), peekSeg = $("peek-style");
+  let peekStyle = null; // the palette picked in the card, while it is open
+  let peekUrl = null, peekOf = null; // the other palette's image, and the paint and palette it was made for
+  const peekOther = () => (peekStyle && peekStyle !== styleId(state.style) ? peekStyle : null);
+  for (const st of STYLES) {
+    const b = document.createElement("button"), chip = document.createElement("span");
+    b.type = "button"; b.dataset.v = st.id;
+    chip.className = "swatch-chip"; chip.setAttribute("aria-hidden", "true"); chip.style.background = st.bg;
+    b.append(chip, st.name); peekSeg.append(b);
+  }
+  const dropPeekUrl = () => { if (peekUrl) URL.revokeObjectURL(peekUrl); peekUrl = peekOf = null; };
   const syncPeek = () => {
     if (!peekEl.open) return;
-    if (currentUrl && peekImg.src !== currentUrl) peekImg.src = currentUrl;
+    const other = peekOther(), shown = other || styleId(state.style);
+    for (const b of peekSeg.children) b.setAttribute("aria-pressed", String(b.dataset.v === shown));
     peekImg.classList.toggle("waiting", outEl.classList.contains("waiting"));
+    if (!other) { dropPeekUrl(); if (currentUrl && peekImg.src !== currentUrl) peekImg.src = currentUrl; return; }
+    // The other palette's image is made from the paint the page holds. While a font is on its way there is none: the
+    // last image stays, dimmed, and the paint that lands calls here again.
+    if (!lastPaint || (peekOf && peekOf.paint === lastPaint && peekOf.style === other)) return;
+    const of = (peekOf = { paint: lastPaint, style: other });
+    blobIn(other).then((blob) => {
+      if (peekOf !== of || !blob) return; // overtaken, or the card has closed
+      if (peekUrl) URL.revokeObjectURL(peekUrl);
+      peekImg.src = peekUrl = URL.createObjectURL(blob);
+    });
   };
+  peekSeg.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    peekStyle = b.dataset.v; syncPeek();
+  });
+  peekEl.addEventListener("close", () => { peekStyle = null; dropPeekUrl(); });
   const peekNote = $("peek-note");
-  const preview = () => { peekNote.hidden = true; peekEl.showModal(); peekEl.scrollTop = 0; syncPeek(); };
+  const preview = () => { peekNote.hidden = true; peekStyle = null; peekEl.showModal(); peekEl.scrollTop = 0; syncPeek(); };
   // Copy in the card: the card closes on the copy, so the toast shows on the page. Where the clipboard is closed the
   // card stays, with a line on copying by hand from the image above it.
-  $("peek-copy").addEventListener("click", async () => { if (await copyImage(true)) peekEl.close(); else peekNote.hidden = false; });
+  $("peek-copy").addEventListener("click", async () => { if (await copyImage(true, peekOther())) peekEl.close(); else peekNote.hidden = false; });
   outEl.addEventListener("load", syncPeek);
   peekEl.addEventListener("scroll", () => peekEl.toggleAttribute("data-scrolled", peekEl.scrollTop > 0), { passive: true });
   $("peek-done").addEventListener("click", () => peekEl.close());
