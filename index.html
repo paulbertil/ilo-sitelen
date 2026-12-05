@@ -1267,12 +1267,12 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   }
 
   // Copy, from the chip or from the Preview card. Says whether the clipboard took the image. The card can ask for the
-  // other palette (style) for this one copy; the Colors setting stays as it is, and the recent says what was copied.
+  // other palette (style) for this one copy; the Colors setting stays as it is, and the recent is saved in the setting's palette.
   async function copyImage(quiet, style) {
     const png = style ? blobIn(style) : blobNow();
     // Recorded once the image is in hand, whether or not the clipboard takes it: a font still on its way may fail, and
     // the image is then in nasin nanpa, which is what the recent should say.
-    Promise.resolve(png).then((blob) => { if (blob) recordRecent(style ? { ...recentNow(), style } : undefined); });
+    Promise.resolve(png).then((blob) => { if (blob) recordRecent(); });
     try {
       if (!window.ClipboardItem || !navigator.clipboard?.write) throw new Error("unsupported");
       // Safari wants the promise handed over synchronously inside the tap.
