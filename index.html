@@ -880,7 +880,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // adding of it: a font added again is a new family, so nothing measured or drawn for the old one is taken for it.
   // Null when that is not a font the app can use (no word in it, or a stored note that does not read as one).
   function ownFont(meta) {
-    if (!meta || typeof meta.name !== "string" || !/^[a-z0-9]+$/.test(meta.v) || !Array.isArray(meta.has)) return null;
+    if (!meta || typeof meta.name !== "string" || typeof meta.v !== "string" || !/^[a-z0-9]+$/.test(meta.v) || !Array.isArray(meta.has)) return null;
     const has = new Set(meta.has), words = [...WORDS].filter((w) => has.has(AT.get(w).codePointAt(0)));
     if (!words.length) return null;
     const fwd = has.has(0xF1997) && has.has(0xF1998), rev = has.has(0xF199A) && has.has(0xF199B);
@@ -2566,7 +2566,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     words.forEach((w, n) => w.classList.toggle("typing", typing(n)));
     const plain = [...new Set(segs.filter((s, n) => !s.glyph && !typing(n)).map((s) => bare(s.t)))].join(", ");
     const lacks = [...new Set(segs.filter((s, n) => s.run.letters && !typing(n)).map((s) => (s.t[0] === "[" ? cartLetters(s) : s.long ? lettersOf(s) : bare(s.t))))].join(", ");
-    const key = state.font + "\n" + plain + "\n" + lacks; // the sentence names the font, so the font is part of the key
+    // The sentence names the font, so the font is part of the key: its family, since two fonts of the user's own share an id.
+    const key = fontOf(state.font).family + "\n" + plain + "\n" + lacks;
     if (key === noticed) return;
     noticed = key;
     if (plain || lacks) {
