@@ -14,7 +14,7 @@
   try { probeEl.contentEditable = "plaintext-only"; } catch {} // browsers without it throw here; "true" does for them
   if (!app || !("onbeforeinput" in probeEl) || !window.InputEvent || !("getTargetRanges" in InputEvent.prototype)) return;
 
-  const { parseLine, state, store, textEl, gloss, bare, runFor, setGlyphs, markTyping, preview, WORDS, LEAD, FONT } = app;
+  const { parseLine, state, store, textEl, gloss, bare, runFor, below, setGlyphs, markTyping, preview, WORDS, LEAD, FONT } = app;
   const root = document.documentElement;
   let letters = store.get("onebox-letters", "0") === "1"; // each word's letters under its glyph, or glyphs only
 
@@ -128,8 +128,14 @@
       if (!s.glyph || r.letters) span.dataset.k = s.glyph ? "lacks" : "bad"; // not toki pona, or a word the font has no glyph for
       else {
         // Another font than nasin nanpa draws the segment spelled its own way, scaled and shifted to sit like nasin nanpa.
-        if (r.family !== FONT) { span.style.setProperty("--gf", JSON.stringify(r.family)); span.style.setProperty("--gk", r.k); span.style.setProperty("--gd", r.dy / r.k + "em"); }
-        if (letters) { span.dataset.k = "cell"; span.dataset.g = r.text; }
+        if (r.family !== FONT) { span.style.setProperty("--gf", JSON.stringify(r.family)); span.style.setProperty("--gk", r.k); span.style.setProperty("--gd", (letters ? r.box : r.line) / r.k + "em"); }
+        if (letters) {
+          span.dataset.k = "cell"; span.dataset.g = r.text;
+          // A glyph that reaches under its slot, like the low line of a long glyph in seli kiwen, gets that much more
+          // room over its letters. The slot is 0.6 of the glyph size below its middle; the 0.1 keeps a gap.
+          const low = below(r) - 0.6;
+          if (low > 0) span.style.setProperty("--go", `calc(var(--gs) * ${(low + 0.1).toFixed(3)})`);
+        }
         else if (r.family === FONT && r.text === src) span.dataset.k = "g"; // the typed letters are the glyph
         else {
           // Drawn differently from how it is typed (a name, a long glyph, a dropped comma, any word in another font):

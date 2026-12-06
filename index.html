@@ -907,7 +907,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // back, or when the user picks it again.
   const loaded = new Set(["nasin"]), loading = new Map(), failed = new Set();
   const FONT_WAIT = 15000; // a load that has not settled by then counts as failed, so nothing waits on it for good
-  const fit = { nasin: { k: 1, dy: 0 } };
+  const fit = { nasin: { k: 1, dy: 0, line: 0, box: 0 } };
   // How far a text's ink reaches above (up) and below (down) the middle baseline, as a share of the font size. Read
   // from the drawn pixels, not from measureText's actualBoundingBox: Safari's box is not the ink for these fonts (toki
   // in nasin nanpa measures 80 high at 100px where the ink is 90), which drew linja pona too big and seli kiwen too
@@ -936,9 +936,30 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   function measureFit(f) {
     const a = ink("toki", FONT), b = ink(f.word("toki"), f.family);
     const ah = a.up + a.down, bh = b.up + b.down;
-    if (!ah || !bh) return { k: 1, dy: 0 };
-    const k = ah / bh;
-    return { k, dy: (a.down - a.up) / 2 - k * (b.down - b.up) / 2 };
+    if (!ah || !bh) return { k: 1, dy: 0, line: 0, box: 0 };
+    const k = ah / bh, dy = (a.down - a.up) / 2 - k * (b.down - b.up) / 2;
+    // dy is for the canvas, which sets a text on its middle baseline. The page does not: a glyph beside nasin nanpa
+    // shares its alphabetic baseline (line), and a glyph alone in a line box, as in a Letters cell of the one box, is
+    // centered by its font's own ascent and descent (box). Each font puts those elsewhere, so each gets its own shift.
+    const n = where(FONT, "toki"), o = where(f.family, f.word("toki"));
+    return n && o ? { k, dy, line: dy + k * o.mid - n.mid, box: dy + k * o.c - n.c } : { k, dy, line: dy, box: dy };
+  }
+  // How far a font's middle baseline (the canvas's) sits above its alphabetic baseline (mid) and above the center of
+  // its ascent and descent (c), as a share of the font size. Null where the browser does not tell.
+  function where(family, text) {
+    inkCtx.font = `${INK_PX}px ${family}`;
+    inkCtx.textBaseline = "alphabetic";
+    const up = inkCtx.measureText(text).fontBoundingBoxAscent;
+    inkCtx.textBaseline = "middle";
+    const m = inkCtx.measureText(text);
+    const mid = (up - m.fontBoundingBoxAscent) / INK_PX, c = (m.fontBoundingBoxDescent - m.fontBoundingBoxAscent) / 2 / INK_PX;
+    return Number.isFinite(mid + c) ? { mid, c } : null;
+  }
+  // How far a run's ink reaches below the middle of a Letters cell's glyph slot, as a share of the glyph size (the
+  // run is made at size 1). nasin nanpa's own long glyphs stay inside the slot; seli kiwen's low line does not.
+  function below(run) {
+    const n = where(FONT, "toki");
+    return ink(run.text, run.family).down * run.k + run.dy - (n ? n.c : 0);
   }
   // Loads a font once. Until it has, nothing is drawn in it; once it has, whatever shows it is drawn (fontLoaded).
   function loadFont(id) {
@@ -973,9 +994,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   function runFor(seg, size, id) {
     const f = fontOf(id), text = !seg.glyph ? null : !f.url ? nasinText(seg) : loaded.has(f.id) ? spell(seg, f) : null;
     if (text == null) return { text: lettersOf(seg), font: `600 ${Math.round(size * 0.42)}px ${SANS}`, dy: 0, letters: seg.glyph };
-    if (!f.url) return { text, font: `${size}px ${FONT}`, dy: 0, family: FONT, k: 1 };
-    const { k, dy } = fit[f.id];
-    return { text, font: `${size * k}px ${f.family}`, dy: dy * size, family: f.family, k };
+    if (!f.url) return { text, font: `${size}px ${FONT}`, dy: 0, line: 0, box: 0, family: FONT, k: 1 };
+    const { k, dy, line, box } = fit[f.id]; // dy shifts it on the canvas; line and box in the page (measureFit)
+    return { text, font: `${size * k}px ${f.family}`, dy: dy * size, line: line * size, box: box * size, family: f.family, k };
   }
   // Glyphs in the page (a cheat sheet tile, the tap bubble) drawn as the image would draw them in the chosen font.
   // nasin nanpa gets the text as toFont() spells it; another font gets one span per segment, spelled, scaled and shifted, and
@@ -990,7 +1011,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       const span = el("span", {}, r.text);
       // Scaled up, a glyph outgrows the parent's line box; "normal" gives it the font's own ascent and descent instead,
       // and a vertical-align shift (unlike a relative top) makes the line box room for the glyph it moves.
-      if (r.family && r.family !== FONT) Object.assign(span.style, { fontFamily: r.family, fontSize: r.k + "em", lineHeight: "normal", verticalAlign: -r.dy / r.k + "em" });
+      if (r.family && r.family !== FONT) Object.assign(span.style, { fontFamily: r.family, fontSize: r.k + "em", lineHeight: "normal", verticalAlign: -r.line / r.k + "em" });
       else if (r.letters) Object.assign(span.style, { fontFamily: SANS, fontSize: "0.42em", fontWeight: "600" });
       kids.push(span);
     });
@@ -2402,7 +2423,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       $("try-onebox-close").addEventListener("click", () => { store.set("onebox-asked", "1"); ask.hidden = true; });
     }
     if (oneboxEl.checked) {
-      window.__app = { parseLine, state, store, textEl, gloss, bare, runFor, setGlyphs, markTyping, preview, WORDS, LEAD, FONT };
+      window.__app = { parseLine, state, store, textEl, gloss, bare, runFor, below, setGlyphs, markTyping, preview, WORDS, LEAD, FONT };
       document.head.append(el("link", { rel: "stylesheet", href: "beta/onebox.css" }));
       document.body.append(el("script", { src: "beta/onebox.js" }));
     }

@@ -48,14 +48,15 @@ html:not(.onebox-letters) .ed .g.cur { background: rgba(232, 197, 131, 0.5); box
 .ed-pop { position: absolute; z-index: 3; transform: translateX(-50%); background: var(--fg); color: var(--bg); font: 700 1rem/1 var(--font); padding: 7px 10px; border-radius: 10px; white-space: nowrap; pointer-events: none; }
 .ed-pop i { display: inline-block; width: 2px; height: 1em; margin: 0 1px; vertical-align: -0.14em; background: var(--accent); }
 
-/* Letters: each word a cell, the glyph over its letters. The letters are the text you type in. */
+/* Letters: each word a cell, the glyph over its letters. The letters are the text you type in. Cells line up by
+   their tops, so the glyphs stay in a row when one cell's letters sit lower to clear a low line (--go, onebox.js). */
 /* The box itself stays at 16px: under that, iOS Safari zooms the whole page in when the box gets focus. The small
    letters are set on the cells instead. */
 html.onebox-letters .ed { font-size: 1rem; line-height: 1.3; }
 .ed .cell { font-size: 0.85rem; }
-.ed .cell { display: inline-block; text-align: center; min-width: calc(var(--gs) * 0.9); margin: 0 1px 10px; color: var(--muted); white-space: nowrap; border-radius: 8px; }
+.ed .cell { display: inline-block; vertical-align: top; text-align: center; min-width: calc(var(--gs) * 0.9); margin: 0 1px 10px; color: var(--muted); white-space: nowrap; border-radius: 8px; }
 /* The glyph is taken out of the editable text like the drawing above, for the same cartouche line. */
-.ed .cell::before { content: attr(data-g); content: attr(data-g) / ""; display: block; -webkit-user-modify: read-only; white-space: nowrap; position: relative; top: var(--gd, 0em); font: 400 calc(var(--gs) * var(--gk, 1))/1 var(--gf, "NasinNanpa"); line-height: calc(var(--gs) * 1.2); height: calc(var(--gs) * 1.2); color: var(--fg); }
+.ed .cell::before { content: attr(data-g); content: attr(data-g) / ""; display: block; -webkit-user-modify: read-only; white-space: nowrap; position: relative; top: var(--gd, 0em); font: 400 calc(var(--gs) * var(--gk, 1))/1 var(--gf, "NasinNanpa"); line-height: calc(var(--gs) * 1.2); height: calc(var(--gs) * 1.2); margin-bottom: var(--go, 0px); color: var(--fg); }
 /* No glyph to show: an empty slot. Red and dashed for a word outside toki pona, grey and dotted for one the font
    lacks, and neither while the word is still being typed. */
 .ed .cell.bad::before, .ed .cell.lacks::before { content: ""; top: 0; height: calc(var(--gs) * 0.9); margin: calc(var(--gs) * 0.15) 2px; border: 2px dashed transparent; border-radius: 8px; }
