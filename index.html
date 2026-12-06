@@ -959,7 +959,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // run is made at size 1). nasin nanpa's own long glyphs stay inside the slot; seli kiwen's low line does not.
   function below(run) {
     const n = where(FONT, "toki");
-    return ink(run.text, run.family).down * run.k + run.dy - (n ? n.c : 0);
+    return n ? ink(run.text, run.family).down * run.k + run.dy - n.c : 0; // not known: no extra room, as before
   }
   // Loads a font once. Until it has, nothing is drawn in it; once it has, whatever shows it is drawn (fontLoaded).
   function loadFont(id) {

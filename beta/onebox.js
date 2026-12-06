@@ -133,7 +133,8 @@
           span.dataset.k = "cell"; span.dataset.g = r.text;
           // A glyph that reaches under its slot, like the low line of a long glyph in seli kiwen, gets that much more
           // room over its letters. The slot is 0.6 of the glyph size below its middle; the 0.1 keeps a gap.
-          const low = below(r) - 0.6;
+          // nasin nanpa's own glyphs stay inside the slot and are not measured.
+          const low = r.family === FONT ? 0 : below(r) - 0.6;
           if (low > 0) span.style.setProperty("--go", `calc(var(--gs) * ${(low + 0.1).toFixed(3)})`);
         }
         else if (r.family === FONT && r.text === src) span.dataset.k = "g"; // the typed letters are the glyph
