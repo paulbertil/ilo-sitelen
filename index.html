@@ -346,9 +346,9 @@ label.setting { cursor: pointer; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 4px; border: var(--bw) solid var(--line); border-radius: 999px; }
 .seg button { border: 0; padding: 7px 0; min-height: 34px; gap: 5px; font-size: 0.88rem; background: transparent; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-/* Font: three cards, each the start of the message drawn in that font with its name under it, so they can be compared.
+/* Font: four cards, two by two (the fourth is for a font of the user's own, see .fontadd), each the start of the message drawn in that font with its name under it, so they can be compared.
    The chosen one is filled ochre, like a pressed pill. */
-.fontpick { grid-row: 3; grid-column: 1 / -1; margin-top: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.fontpick { grid-row: 3; grid-column: 1 / -1; margin-top: 10px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 .fontpick button { display: grid; gap: 6px; justify-items: center; min-width: 0; padding: 6px 6px 8px; border-radius: 14px; font-size: 0.82rem; }
 .fontpick button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .fontpick img { display: block; width: 100%; height: 44px; object-fit: contain; }
@@ -356,6 +356,14 @@ label.setting { cursor: pointer; }
 .fontpick small { display: none; font-size: 0.72rem; opacity: 0.75; }
 .fontpick button[data-failed] small { display: block; }
 .fontpick button[data-failed] img { opacity: 0.4; }
+/* Your own font: the fourth card. Without one it is a dashed card with a plus that opens the file chooser; with one,
+   the font's own card, and under the grid a line on what it draws, with Change and Remove. */
+.fontpick .fontadd { border-style: dashed; align-content: center; gap: 2px; }
+.fontpick .fontadd b { font-size: 1.6rem; line-height: 1; }
+.fontpick .fontadd small { display: block; }
+.fontown { grid-column: 1 / -1; min-width: 0; font-size: 0.82rem; font-weight: 500; line-height: 1.35; color: var(--muted); }
+.fontpick .fontown .linkbtn { display: inline; padding: 0; border: 0; border-radius: 3px; font-size: inherit; background: none; }
+.filepick { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 /* A palette as a small round chip before its name. The Theme chip is half Dark, half White, since the image takes whichever
    the app shows: its gradient is set from the two palettes in the script. */
 .swatch-chip { flex: none; width: 18px; height: 18px; border: 2px solid var(--line); border-radius: 50%; }
@@ -850,6 +858,136 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   ];
   const fontOf = (id) => FONTS.find((f) => f.id === id) || FONTS[0];
 
+  // ---------- your own font ----------
+  // A font file added in Settings is a fourth font, kept on this device and sent nowhere. It is driven by code points
+  // alone, since nothing says how a font unknown to the app wants its words typed: a word is drawn when the font has
+  // a glyph at the word's code point, and a cartouche, a join or a long glyph when it has the UCSUR character that
+  // makes one. The rest is shown as letters, as with every font.
+  // The words nasin nanpa 5 added have no charted code point. They are looked for where sitelen mi, the sibling app
+  // that makes such fonts, puts them (its font.js): nasin nanpa 5's own, but for ojuta, oke and pakola, which nasin
+  // nanpa has at te, to and wa's charted points, and eliki, which it gives none.
+  const OWN = "own", OWN_MAX = 10 * 1024 * 1024;
+  const NEWER_AT = { isipin: 0xF19A7, taki: 0xF19C1, unu: 0xF19C2, po: 0xF19BB, san: 0xF19BD, nja: 0xF19B3, oke: 0xF19F1, penpo: 0xF19B9, puwa: 0xF19BC,
+    wekama: 0xF19C6, konwe: 0xF19AC, kulijo: 0xF19AD, melome: 0xF19AE, mijomi: 0xF19AF, misa: 0xF19B0, jami: 0xF19A8, jonke: 0xF19A9,
+    kamalawala: 0xF19AA, kapesi: 0xF19AB, eliki: 0xF19F3, mulapisu: 0xF19B1, nimisin: 0xF19B2, ojuta: 0xF19F0, omekapo: 0xF19B6, pakola: 0xF19F2,
+    peto: 0xF19CB, pika: 0xF19BA, soto: 0xF19BE, sutopatikuna: 0xF19C0, teje: 0xF19BF, usawi: 0xF19C3, wasoweli: 0xF19C5, wuwojiti: 0xF19C7, yupekosi: 0xF19C8 };
+  const AT = new Map([...WORDS].map((w) => [w, UCSUR.get(w) || String.fromCodePoint(NEWER_AT[w] || 0)]));
+  if (new Set(AT.values()).size !== WORDS.size || AT.get("yupekosi") !== "\u{F19C8}") throw new Error("two words share a code point");
+  // What else is looked for in the font: the zero-width joiner, the middle dot, and UCSUR's cartouche ends, stacking and
+  // scaling joiners, long glyph ends (forward and reversed), middle dot and colon.
+  const OWN_MARKS = [0x200D, 0xB7, 0xF1990, 0xF1991, 0xF1995, 0xF1996, 0xF1997, 0xF1998, 0xF199A, 0xF199B, 0xF199C, 0xF199D];
+  // The font as the app drives it, from what was read out of its file: { name, v, has: [code points] }. v names this
+  // adding of it: a font added again is a new family, so nothing measured or drawn for the old one is taken for it.
+  // Null when that is not a font the app can use (no word in it, or a stored note that does not read as one).
+  function ownFont(meta) {
+    if (!meta || typeof meta.name !== "string" || !/^[a-z0-9]+$/.test(meta.v) || !Array.isArray(meta.has)) return null;
+    const has = new Set(meta.has), words = [...WORDS].filter((w) => has.has(AT.get(w).codePointAt(0)));
+    if (!words.length) return null;
+    const fwd = has.has(0xF1997) && has.has(0xF1998), rev = has.has(0xF199A) && has.has(0xF199B);
+    const join = {};
+    if (has.has(0x200D)) join["&"] = "\u200D";
+    if (has.has(0xF1995)) join["-"] = "\u{F1995}";
+    if (has.has(0xF1996)) join["+"] = "\u{F1996}";
+    const dot = has.has(0xF199C) ? "\u{F199C}" : has.has(0xB7) ? "·" : ".", colon = has.has(0xF199D) ? "\u{F199D}" : ":";
+    return {
+      id: OWN, own: true, name: meta.name.slice(0, 40) || "Your font", family: "OwnFont" + meta.v, v: meta.v, count: words.length,
+      marks: OWN_MARKS.filter((cp) => has.has(cp)),
+      url: OWN, // not fetched: only "this is not nasin nanpa", as for the fonts in fonts/. loadFont() takes the bytes from data()
+      data: ownData,
+      lacks: new Set([...WORDS].filter((w) => !words.includes(w))),
+      // Each font fills its em its own way, and one drawn by hand does so glyph by glyph: it is fitted on its first
+      // forty words, not on toki alone (measureFit), which it may not even have.
+      sample: words.slice(0, 40),
+      word: (w) => AT.get(w),
+      join,
+      cart: has.has(0xF1990) && has.has(0xF1991) ? (ws) => "\u{F1990}" + ws.map((w) => AT.get(w)).join("") + "\u{F1991}" : null,
+      // Without the long glyph characters a long glyph is drawn as its words, without the line, as linja pona does.
+      lined: (L) => (L.rev ? rev : fwd),
+      long: (L, ws) => (L.rev ? (rev ? "\u{F199A}" + ws.join("") + "\u{F199B}" : ws.join("")) + AT.get("la")
+        : AT.get(L.head) + (fwd ? "\u{F1997}" + ws.join("") + "\u{F1998}" : ws.join(""))),
+      punct: (p) => p.replace(/,/g, "").replace(/\./g, dot).replace(/:/g, colon),
+    };
+  }
+  // The two tables of a font file that say what it is and what it draws: name and cmap. Reads OpenType and TrueType
+  // (.otf, .ttf, the first font of a collection) and WOFF, whose tables are deflated one by one. WOFF2 is packed in a
+  // way a page cannot unpack, so it is turned away by name ("woff2"); anything else that does not read throws too.
+  async function readFont(buf, fileName) {
+    const d = new DataView(buf), tag = (o) => String.fromCharCode(d.getUint8(o), d.getUint8(o + 1), d.getUint8(o + 2), d.getUint8(o + 3));
+    let sig = tag(0), base = 0;
+    if (sig === "wOF2") throw new Error("woff2");
+    if (sig === "ttcf") { base = d.getUint32(12); sig = tag(base); }
+    const tables = {};
+    if (sig === "wOFF") {
+      for (let i = 0, n = d.getUint16(12); i < n; i++) {
+        const o = 44 + i * 20, t = tag(o);
+        if (t !== "cmap" && t !== "name") continue;
+        const off = d.getUint32(o + 4), comp = d.getUint32(o + 8), orig = d.getUint32(o + 12);
+        if (off + comp > buf.byteLength || orig > OWN_MAX) throw new Error("font");
+        const raw = buf.slice(off, off + comp);
+        tables[t] = new DataView(comp < orig ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer() : raw);
+      }
+    } else if (sig === "OTTO" || sig === "true" || sig === "\0\x01\0\0") {
+      for (let i = 0, n = d.getUint16(base + 4); i < n; i++) {
+        const o = base + 12 + i * 16, t = tag(o);
+        if (t === "cmap" || t === "name") tables[t] = new DataView(buf, d.getUint32(o + 8), d.getUint32(o + 12));
+      }
+    } else throw new Error("font");
+    if (!tables.cmap) throw new Error("font");
+    // cmap: the runs of code points that have a glyph, from every subtable of format 4 (the first 65,536) or 12 (all).
+    const c = tables.cmap, runs = [];
+    for (let i = 0, n = c.getUint16(2); i < n; i++) {
+      const o = c.getUint32(8 + i * 8), format = c.getUint16(o);
+      if (format === 12) {
+        for (let g = 0, groups = c.getUint32(o + 12); g < groups; g++) {
+          const at = o + 16 + g * 12, start = c.getUint32(at);
+          runs.push([c.getUint32(at + 8) ? start : start + 1, c.getUint32(at + 4)]); // glyph 0 is the font's "no such glyph"
+        }
+      } else if (format === 4) {
+        for (let g = 0, segs = c.getUint16(o + 6) / 2; g < segs; g++) {
+          const start = c.getUint16(o + 16 + segs * 2 + g * 2);
+          if (start !== 0xFFFF) runs.push([start, c.getUint16(o + 14 + g * 2)]);
+        }
+      }
+    }
+    const has = [...[...AT.values()].map((ch) => ch.codePointAt(0)), ...OWN_MARKS].filter((cp) => runs.some(([a, b]) => cp >= a && cp <= b));
+    // name: the family name, the typographic one (16) before the plain one (1) before the full name (4), a Unicode
+    // record before a Mac Roman one. A font without a readable name goes by its file's.
+    let name = "";
+    try {
+      const nm = tables.name, strings = nm.getUint16(4);
+      let best = 0;
+      for (let i = 0, n = nm.getUint16(2); i < n; i++) {
+        const o = 6 + i * 12, mac = nm.getUint16(o) === 1, rank = [0, 4, 1, 16].indexOf(nm.getUint16(o + 6)) * 2 + (mac ? 0 : 1);
+        if (rank <= best || rank < 2) continue;
+        const bytes = new Uint8Array(nm.buffer, nm.byteOffset + strings + nm.getUint16(o + 10), nm.getUint16(o + 8));
+        const text = new TextDecoder(mac ? "macintosh" : "utf-16be").decode(bytes).replace(/\s+/g, " ").trim();
+        if (text) { name = text; best = rank; }
+      }
+    } catch {}
+    name = name || String(fileName || "").replace(/\.[a-z0-9]+$/i, "").replace(/\s+/g, " ").trim();
+    return { name: name.slice(0, 40), has };
+  }
+  // The file is kept in IndexedDB (localStorage holds text, and little of it), under one key; the note on what it
+  // draws is in localStorage, so the font is in the list from the first line the page runs, before the file is read.
+  const ownDb = (mode, fn) => new Promise((resolve, reject) => {
+    const open = indexedDB.open("ilo-sitelen", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("files");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result, tx = db.transaction("files", mode), req = fn(tx.objectStore("files"));
+      tx.oncomplete = () => { db.close(); resolve(req.result); };
+      tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  });
+  let ownBytes = null; // { v, buf }: the file added in this visit, so it draws even where it could not be kept
+  // The bytes of the font the list holds now. A kept file from another adding (v) is not it: the note and the file
+  // are written one after the other, and a browser can lose either.
+  function ownData() {
+    const v = this.v;
+    return (ownBytes && ownBytes.v === v ? Promise.resolve(ownBytes) : ownDb("readonly", (s) => s.get("own-font")))
+      .then((kept) => { if (!kept || kept.v !== v) throw new Error("gone"); return kept.buf; });
+  }
+
   // Words run together, as a cartouche holds them: "mamaala" is mama, ala. Longest word first, backing off when the
   // rest will not split. Each start is tried once, so a text that will not split (one typed halfway) stays quick.
   // Only words that pass can() count, so a font without misa still reads "misama" as mi, sama.
@@ -877,7 +1015,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       const inner = parseLine(seg.long.words, false);
       if (!inner.length || inner.some((s) => !s.glyph)) return null;
       const ws = inner.map((s) => spell(s, f));
-      if (ws.some((w) => w == null) || !(seg.long.rev || can(seg.long.head))) return null;
+      if (ws.some((w) => w == null) || !can(seg.long.rev ? "la" : seg.long.head)) return null;
       return f.long(seg.long, ws);
     }
     if (seg.t[0] === "[") {
@@ -885,7 +1023,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       const ws = (seg.parts || [inner]).map((p) => splitWords(p, can));
       if (ws.some((w) => !w)) return null;
       const flat = ws.flat();
-      return flat.every(can) ? f.cart(flat) + f.punct(seg.t.slice(end + 1)) : null;
+      return f.cart && flat.every(can) ? f.cart(flat) + f.punct(seg.t.slice(end + 1)) : null;
     }
     const p = (seg.t.match(TRAIL) || [""])[0], core = seg.t.slice(0, seg.t.length - p.length);
     if (!core) return f.punct(p);
@@ -933,15 +1071,18 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     inkOf.set(key, out);
     return out;
   }
+  // A font of the user's own is fitted on several words (its sample), each against the same word in nasin nanpa, and
+  // takes the middle of what they say: one odd glyph does not set the size of all.
   function measureFit(f) {
-    const a = ink("toki", FONT), b = ink(f.word("toki"), f.family);
-    const ah = a.up + a.down, bh = b.up + b.down;
-    if (!ah || !bh) return { k: 1, dy: 0, line: 0, box: 0 };
-    const k = ah / bh, dy = (a.down - a.up) / 2 - k * (b.down - b.up) / 2;
+    const words = f.sample || ["toki"], mid = (xs) => xs.sort((x, y) => x - y)[xs.length >> 1];
+    const pairs = words.map((w) => [ink(w, FONT), ink(f.word(w), f.family)]).filter(([a, b]) => a.up + a.down && b.up + b.down);
+    if (!pairs.length) return { k: 1, dy: 0, line: 0, box: 0 };
+    const k = mid(pairs.map(([a, b]) => (a.up + a.down) / (b.up + b.down)));
+    const dy = mid(pairs.map(([a, b]) => (a.down - a.up) / 2 - k * (b.down - b.up) / 2));
     // dy is for the canvas, which sets a text on its middle baseline. The page does not: a glyph beside nasin nanpa
     // shares its alphabetic baseline (line), and a glyph alone in a line box, as in a Letters cell of the one box, is
     // centered by its font's own ascent and descent (box). Each font puts those elsewhere, so each gets its own shift.
-    const n = nasinWhere(), o = where(f.family, f.word("toki"));
+    const n = nasinWhere(), o = where(f.family, f.word(words[0]));
     return n && o ? { k, dy, line: dy + k * o.mid - n.mid, box: dy + k * o.c - n.c } : { k, dy, line: dy, box: dy };
   }
   // How far a font's middle baseline (the canvas's) sits above its alphabetic baseline (mid) and above the center of
@@ -969,20 +1110,23 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const f = fontOf(id);
     if (loaded.has(f.id) || failed.has(f.id)) return Promise.resolve();
     if (!loading.has(f.id)) {
-      const face = new FontFace(f.family, `url(${f.url})`, { display: "block" });
-      document.fonts.add(face);
+      // A font in fonts/ is fetched; a font of the user's own comes as bytes out of this device's storage (data()).
+      // If it is taken out or changed while on its way, what arrives is no longer that font (mine) and is dropped.
+      let face = null;
+      const add = (src) => { face = new FontFace(f.family, src, { display: "block" }); document.fonts.add(face); return face.load(); };
+      const mine = () => fontOf(f.id) === f;
       // nasin nanpa is the yardstick the font is measured against, so the measuring waits for it too: at boot both may
       // still be on their way, and a fit measured against the fallback font would be kept for the session.
       // A connection that takes the request and then stalls would leave the load unsettled, so it is raced against a
       // clock. Whichever settles first counts; a load that lands after the clock is dropped with its face.
       let timer = 0;
       const late = new Promise((_, reject) => { timer = setTimeout(reject, FONT_WAIT); });
-      const load = face.load().then(() => document.fonts.load(`100px ${FONT}`, "toki"));
+      const load = (f.data ? f.data().then(add) : add(`url(${f.url})`)).then(() => document.fonts.load(`100px ${FONT}`, "toki"));
       load.catch(() => {});
       // Measuring is part of loading: if it throws, the font has failed too, and is not left neither loaded nor failed.
-      loading.set(f.id, Promise.race([load, late]).then(() => { fit[f.id] = measureFit(f); loaded.add(f.id); }).then(
+      loading.set(f.id, Promise.race([load, late]).then(() => { if (!mine()) throw new Error("gone"); fit[f.id] = measureFit(f); loaded.add(f.id); }).then(
         () => { clearTimeout(timer); fontLoaded(f.id); },
-        () => { clearTimeout(timer); loading.delete(f.id); document.fonts.delete(face); failed.add(f.id); fontFailed(f.id); }));
+        () => { clearTimeout(timer); if (face) document.fonts.delete(face); if (!mine()) return; loading.delete(f.id); failed.add(f.id); fontFailed(f.id); }));
     }
     return loading.get(f.id);
   }
@@ -1035,6 +1179,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     set(k, v) { try { localStorage.setItem("ilo-sitelen:" + k, v); } catch {} },
     remove(k) { try { localStorage.removeItem("ilo-sitelen:" + k); } catch {} },
   };
+
+  // A font of the user's own, added on an earlier visit, joins the list before the stored pick is looked up in it.
+  { let meta = null; try { meta = JSON.parse(store.get("own-font", "null")); } catch {} const f = ownFont(meta); if (f) FONTS.push(f); }
 
   const state = {
     size: store.get("size", "s"),
@@ -1390,13 +1537,79 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // As many words as fit the card's shape, at least one. The cards are drawn while the dialog is open, and again as
   // each font arrives.
   const fontGroup = $("font"), fontImgs = new Map();
-  for (const f of FONTS) {
+  function fontCard(f) {
     const img = el("img", { alt: "" });
     fontImgs.set(f.id, img);
-    fontGroup.append(el("button", { type: "button", "data-v": f.id, "aria-pressed": "false" }, img, el("span", {}, f.name), el("small", {}, "Couldn't load")));
+    return el("button", { type: "button", "data-v": f.id, "aria-pressed": "false" }, img, el("span", {}, f.name), el("small", {}, "Couldn't load"));
+  }
+  for (const f of FONTS) if (!f.own) fontGroup.append(fontCard(f));
+  // Your own font: the fourth card, dashed with a plus until a font file is added. Then it is that font's card, and
+  // under the grid stand how many words it draws, Change (another file in its place) and Remove.
+  const ownRow = el("div", { class: "fontown" });
+  const ownFile = el("input", { type: "file", class: "filepick", accept: ".otf,.ttf,.woff,font/otf,font/ttf,font/woff", tabindex: "-1", "aria-hidden": "true",
+    onchange: () => { const file = ownFile.files[0]; ownFile.value = ""; addOwn(file); } });
+  fontGroup.append(ownRow, ownFile);
+  function syncOwn() {
+    const f = FONTS.find((x) => x.own), pick = () => ownFile.click();
+    const link = (text, fn) => el("button", { type: "button", class: "linkbtn", onclick: fn }, text);
+    fontGroup.querySelector(`[data-v="${OWN}"]`)?.remove();
+    fontGroup.querySelector(".fontadd")?.remove();
+    fontImgs.delete(OWN);
+    ownRow.before(f ? fontCard(f)
+      : el("button", { type: "button", class: "fontadd", onclick: pick }, el("b", { "aria-hidden": "true" }, "+"), el("span", {}, "Your own font"), el("small", {}, ".otf, .ttf or .woff")));
+    ownRow.hidden = !f;
+    ownRow.replaceChildren(...(f ? [`Draws ${f.count} of the ${WORDS.size} words. `, link("Change", pick), " · ", link("Remove", removeOwn)] : []));
+    syncFont();
+  }
+  // The font leaves the list, and with it all that was loaded, measured and drawn for it.
+  function dropOwn() {
+    const i = FONTS.findIndex((f) => f.own);
+    if (i < 0) return;
+    const [f] = FONTS.splice(i, 1);
+    for (const face of [...document.fonts]) if (face.family.replace(/["']/g, "") === f.family) document.fonts.delete(face);
+    loaded.delete(OWN); loading.delete(OWN); failed.delete(OWN); delete fit[OWN];
+    thumbs.clear(); ownBytes = null;
+  }
+  // A file was picked. It is read, and tried in the browser, before it takes the place of a font already there.
+  async function addOwn(file) {
+    if (!file) return;
+    let f, buf;
+    const v = Date.now().toString(36);
+    try {
+      if (file.size > OWN_MAX) throw new Error("big");
+      buf = await file.arrayBuffer();
+      f = ownFont({ ...(await readFont(buf, file.name)), v });
+      if (!f) throw new Error("words");
+      await new FontFace("OwnFontTry", buf.slice(0)).load();
+    } catch (e) {
+      toast(e.message === "woff2" ? "A .woff2 file can't be read here. Add the font's .otf or .ttf."
+        : e.message === "big" ? "That file is too big for a font here."
+        : e.message === "words" ? "That font has no sitelen pona at the UCSUR code points, so it can't be used here."
+        : "That file isn't a font ilo sitelen can read.");
+      return;
+    }
+    dropOwn();
+    FONTS.push(f);
+    ownBytes = { v, buf };
+    // The note is written once the file is kept, so a visit never starts with a font whose file is not there.
+    ownDb("readwrite", (s) => s.put(ownBytes, "own-font")).then(
+      () => store.set("own-font", JSON.stringify({ name: f.name, v, has: [...WORDS].filter((w) => !f.lacks.has(w)).map((w) => AT.get(w).codePointAt(0)).concat(f.marks) })),
+      () => toast(f.name + " couldn't be kept in this browser. It is here until the page is closed."));
+    syncOwn(); setFont(OWN); loadFont(OWN); render(); renderShelf();
+    fontGroup.querySelector(`[data-v="${OWN}"]`).focus();
+  }
+  function removeOwn() {
+    const chosen = state.font === OWN;
+    dropOwn();
+    store.remove("own-font");
+    ownDb("readwrite", (s) => s.delete("own-font")).catch(() => {});
+    if (chosen) setFont("nasin");
+    else if (store.get("font", "nasin") === OWN) store.set("font", state.font); // it was the pick, and had failed
+    syncOwn(); render(); renderShelf(); // notes made in it are drawn in nasin nanpa from here on
+    fontGroup.querySelector(".fontadd").focus();
   }
   function syncFont() {
-    for (const b of fontGroup.children) {
+    for (const b of fontGroup.querySelectorAll("[data-v]")) {
       b.setAttribute("aria-pressed", String(b.dataset.v === state.font));
       b.toggleAttribute("data-failed", failed.has(b.dataset.v));
     }
@@ -1424,7 +1637,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   let comeBack = null; // the stored pick, asked for again after it failed: it is chosen again when it arrives
   function setFont(id) { comeBack = null; state.font = id; store.set("font", id); syncFont(); if (sheetBuilt) syncSheetGlyphs(); }
   fontGroup.addEventListener("click", (e) => {
-    const b = e.target.closest("button"); if (!b) return;
+    const b = e.target.closest("button[data-v]"); if (!b) return;
     failed.delete(b.dataset.v); // picking a font again is how to ask for it again
     setFont(b.dataset.v); loadFont(state.font); render();
   });
@@ -1547,7 +1760,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   darkMedia.addEventListener("change", syncTheme);
   syncTheme();
 
-  syncSize(); syncStyle(); syncFont();
+  syncSize(); syncStyle(); syncOwn();
   function boot() { if (fontsReady) return; fontsReady = true; render(); renderShelf(); }
   // The first paint waits for nasin nanpa, which the page itself needs. The chosen font gets a moment to arrive before
   // the rest shows; past that, the shelf, the box's marks and the notice go ahead while render() keeps waiting for it.
