@@ -941,7 +941,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     // dy is for the canvas, which sets a text on its middle baseline. The page does not: a glyph beside nasin nanpa
     // shares its alphabetic baseline (line), and a glyph alone in a line box, as in a Letters cell of the one box, is
     // centered by its font's own ascent and descent (box). Each font puts those elsewhere, so each gets its own shift.
-    const n = where(FONT, "toki"), o = where(f.family, f.word("toki"));
+    const n = nasinWhere(), o = where(f.family, f.word("toki"));
     return n && o ? { k, dy, line: dy + k * o.mid - n.mid, box: dy + k * o.c - n.c } : { k, dy, line: dy, box: dy };
   }
   // How far a font's middle baseline (the canvas's) sits above its alphabetic baseline (mid) and above the center of
@@ -955,10 +955,13 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const mid = (up - m.fontBoundingBoxAscent) / INK_PX, c = (m.fontBoundingBoxDescent - m.fontBoundingBoxAscent) / 2 / INK_PX;
     return Number.isFinite(mid + c) ? { mid, c } : null;
   }
+  // nasin nanpa's own, measured once: it is asked for with every cell the one box draws, and never changes.
+  let nasinAt;
+  const nasinWhere = () => (nasinAt === undefined ? (nasinAt = where(FONT, "toki")) : nasinAt);
   // How far a run's ink reaches below the middle of a Letters cell's glyph slot, as a share of the glyph size (the
   // run is made at size 1). nasin nanpa's own long glyphs stay inside the slot; seli kiwen's low line does not.
   function below(run) {
-    const n = where(FONT, "toki");
+    const n = nasinWhere();
     return n ? ink(run.text, run.family).down * run.k + run.dy - n.c : 0; // not known: no extra room, as before
   }
   // Loads a font once. Until it has, nothing is drawn in it; once it has, whatever shows it is drawn (fontLoaded).

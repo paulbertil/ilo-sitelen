@@ -128,14 +128,14 @@
       if (!s.glyph || r.letters) span.dataset.k = s.glyph ? "lacks" : "bad"; // not toki pona, or a word the font has no glyph for
       else {
         // Another font than nasin nanpa draws the segment spelled its own way, scaled and shifted to sit like nasin nanpa.
-        if (r.family !== FONT) { span.style.setProperty("--gf", JSON.stringify(r.family)); span.style.setProperty("--gk", r.k); span.style.setProperty("--gd", (letters ? r.box : r.line) / r.k + "em"); }
+        if (r.family !== FONT) { span.style.setProperty("--gf", JSON.stringify(r.family)); span.style.setProperty("--gk", r.k); span.style.setProperty("--gd", ((letters ? r.box : r.line) ?? r.dy) / r.k + "em"); }
         if (letters) {
           span.dataset.k = "cell"; span.dataset.g = r.text;
-          // A glyph that reaches under its slot, like the low line of a long glyph in seli kiwen, gets that much more
-          // room over its letters. The slot is 0.6 of the glyph size below its middle; the 0.1 keeps a gap.
-          // nasin nanpa's own glyphs stay inside the slot and are not measured.
-          const low = r.family === FONT ? 0 : below(r) - 0.6;
-          if (low > 0) span.style.setProperty("--go", `calc(var(--gs) * ${(low + 0.1).toFixed(3)})`);
+          // A glyph that reaches low, like the low line of a long glyph in seli kiwen, gets room over its letters. The
+          // slot ends 0.6 of the glyph size below its middle, and the room keeps the ink 0.1 clear of that end, so it
+          // starts at 0.5 and grows from nothing. nasin nanpa's own glyphs stay inside the slot and are not measured.
+          const low = r.family === FONT || typeof below !== "function" ? 0 : below(r) - 0.5;
+          if (low > 0) span.style.setProperty("--go", `calc(var(--gs) * ${low.toFixed(3)})`);
         }
         else if (r.family === FONT && r.text === src) span.dataset.k = "g"; // the typed letters are the glyph
         else {
