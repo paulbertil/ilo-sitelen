@@ -402,7 +402,9 @@ label.setting { cursor: pointer; }
 .fontmine { position: relative; display: grid; min-width: 0; }
 .fontpick .fontmine .fontdel { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-width: 1.5px; border-radius: 999px; background: var(--bg); }
 .fontpick .fontdel svg { width: 14px; height: 14px; }
-.fontcount { grid-column: 1 / -1; min-width: 0; font-size: 0.82rem; font-weight: 500; line-height: 1.35; color: var(--muted); }
+.fontcount { grid-column: 1 / -1; min-width: 0; margin: 4px 0 0; display: flex; gap: 8px; align-items: flex-start; font-size: 0.86rem; font-weight: 500; line-height: 1.35; }
+.fontcount svg { flex: none; width: 18px; height: 18px; }
+.fontpick .fontcount span { overflow: visible; white-space: normal; }
 .filepick { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 /* A palette as a small round chip before its name. The Theme chip is half Dark, half White, since the image takes whichever
    the app shows: its gradient is set from the two palettes in the script. */
@@ -1620,6 +1622,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const ownFile = el("input", { type: "file", class: "filepick", accept: ".otf,.ttf,.woff,font/otf,font/ttf,font/woff", tabindex: "-1", "aria-hidden": "true",
     onchange: () => { const file = ownFile.files[0]; ownFile.value = ""; addOwn(file); } });
   fontGroup.append(countRow, ownFile);
+  const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 10"/></svg>';
+  const ICON_WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4M12 17.2v.1"/></svg>';
   const ICON_BIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>';
   function syncOwn() {
     const f = FONTS.find((x) => x.own), pick = () => ownFile.click();
@@ -1707,8 +1711,13 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       b.setAttribute("aria-pressed", String(b.dataset.v === state.font));
       b.toggleAttribute("data-failed", failed.has(b.dataset.v));
     }
-    const f = fontOf(state.font);
-    countRow.textContent = `${f.name} draws ${[...WORDS].filter((w) => !f.lacks?.has(w)).length} of the ${WORDS.size} words.`;
+    // How many words the chosen font draws: a check when it is all of them, a warning with the number it lacks when not.
+    const f = fontOf(state.font), miss = [...WORDS].filter((w) => f.lacks?.has(w)).length, b = (t) => el("b", {}, t);
+    const icon = el("span", { "aria-hidden": "true" });
+    icon.innerHTML = miss ? ICON_WARN : ICON_CHECK;
+    countRow.replaceChildren(icon.firstChild, el("span", {}, ...(miss
+      ? [f.name + " can't draw ", b(`${miss} of the ${WORDS.size} words`), ". They are shown as letters."]
+      : [f.name + " draws ", b(`all ${WORDS.size} words`), "."])));
   }
   function syncFontPick() {
     if (!optsEl.open || !fontsReady) return;
