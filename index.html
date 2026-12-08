@@ -312,6 +312,43 @@ button:active, .btn:active { transform: scale(0.98); }
 .ask-card p { margin: 0; color: var(--muted); font-size: 0.9rem; }
 .ask-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .ask-acts button { padding: 10px 16px; font-size: 0.9rem; }
+/* ---- A word on sitelen mi: a note from jan Pewi, on the ochre in both themes, shown once. Four words in jan Pewi's
+   own hand (nasin sitelen pona mi) draw themselves stroke by stroke in dotted boxes, each set down at a slight
+   lean like the pad they were drawn on. The scrim comes first and the card pops in a beat after it; the drawing
+   starts as the card settles, and plays once. ---- */
+.spotlight { width: min(380px, calc(100% - 32px)); background: var(--accent); color: var(--accent-ink); border-color: var(--accent-ink); }
+.spotlight[open] { animation: spotlight-pop 380ms cubic-bezier(.3, 1.5, .5, 1) 220ms both; }
+.spotlight[open]::backdrop { animation: spotlight-fade 200ms ease-out; }
+.spotlight.leaving { animation: spotlight-out 160ms ease forwards; }
+@keyframes spotlight-pop { from { opacity: 0; transform: scale(.82); } }
+@keyframes spotlight-fade { from { opacity: 0; } }
+@keyframes spotlight-out { to { opacity: 0; transform: scale(.96); } }
+.spotlight :focus-visible { outline-color: var(--accent-ink); }
+.spotlight-card { display: grid; gap: 8px; padding: 22px 20px 20px; }
+.spotlight-card:focus { outline: none; }
+.spotlight-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 0 8px 10px; }
+.spotlight-box { aspect-ratio: 1; border: 2px dashed rgb(18 17 16 / 0.45); border-radius: 12px; }
+.spotlight-box:nth-child(1) { transform: rotate(-1.5deg); }
+.spotlight-box:nth-child(2) { transform: rotate(1deg); }
+.spotlight-box:nth-child(3) { transform: rotate(-0.8deg); }
+.spotlight-box:nth-child(4) { transform: rotate(1.6deg); }
+.spotlight-box svg { display: block; width: 84%; height: 84%; margin: 8%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 78; stroke-linecap: round; stroke-linejoin: round; }
+/* A stroke stays hidden until its turn, or its round cap would show as a dot. */
+.spotlight-box path { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: spotlight-draw .34s ease-in-out forwards; animation-delay: calc(.45s + var(--w) * .55s + var(--i) * .16s); }
+@keyframes spotlight-draw { 0% { opacity: 0; } 1% { opacity: 1; } 100% { opacity: 1; stroke-dashoffset: 0; } }
+.spotlight h2 { margin: 0; font: 700 2rem/1.15 var(--font); }
+.spotlight p { margin: 0; font-size: 0.95rem; font-weight: 500; line-height: 1.45; opacity: 0.85; }
+.spotlight b { font-weight: 700; }
+.spotlight .spotlight-sign { font-size: 1.05rem; font-weight: 700; opacity: 1; }
+.spotlight-sign::before { content: "— "; }
+.spotlight-acts { display: flex; gap: 8px; margin-top: 10px; }
+.spotlight-acts > * { flex: 1 1 auto; }
+#spotlight-go { flex-grow: 2; background: var(--accent-ink); color: var(--accent); border-color: var(--accent-ink); }
+#spotlight-later { background: transparent; border-color: transparent; color: inherit; }
+@media (prefers-reduced-motion: reduce) {
+  .spotlight[open], .spotlight[open]::backdrop { animation: none; }
+  .spotlight-box path { animation: none; opacity: 1; stroke-dashoffset: 0; }
+}
 /* A row: the glyph at the left across both lines of text, the name over the help, and the switch at the right. Size and
    Colors put their control on a third line across the row. A Names or Lines row is a label, so a tap anywhere flips it. */
 .setting {
@@ -757,6 +794,18 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   </div>
 </div>
 </dialog>
+<dialog class="opts spotlight" id="spotlight-sitelen-mi" aria-labelledby="spotlight-title" aria-describedby="spotlight-text">
+<div class="spotlight-card" tabindex="-1" autofocus>
+  <div class="spotlight-row" id="spotlight-row" role="img" aria-label="nasin sitelen pona mi, drawn by hand in sitelen pona"></div>
+  <h2 id="spotlight-title">toki!</h2>
+  <p id="spotlight-text">I made a second app. <b>sitelen mi</b> lets you draw your own sitelen pona font, glyph by glyph, on screen or on paper. When it's done, add it here in Settings.</p>
+  <p class="spotlight-sign">jan Pewi</p>
+  <div class="spotlight-acts">
+    <a class="btn" id="spotlight-go" href="https://sitelenmi.ilositelen.app" target="_blank" rel="noopener">Have a look</a>
+    <button type="button" id="spotlight-later">Later</button>
+  </div>
+</div>
+</dialog>
 <div class="scrim" id="scrim" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1184,6 +1233,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     set(k, v) { try { localStorage.setItem("ilo-sitelen:" + k, v); } catch {} },
     remove(k) { try { localStorage.removeItem("ilo-sitelen:" + k); } catch {} },
   };
+  // Whether this browser has been here before: something of the app's is kept in it. Asked before the page keeps anything.
+  let back = false;
+  try { back = Object.keys(localStorage).some((k) => k.startsWith("ilo-sitelen:")); } catch {}
 
   // A font of the user's own, added on an earlier visit, joins the list before the stored pick is looked up in it.
   { let meta = null; try { meta = JSON.parse(store.get("own-font", "null")); } catch {} const f = ownFont(meta); if (f) FONTS.push(f); }
@@ -2000,7 +2052,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const askEl = $("ask");
   let askThen = null, askFor = null; // what to do after the answer, and the note being opened, if any
   let letGo = null; // text of the note last removed from Recents
-  const inDialog = () => askEl.open || optsEl.open || peekEl.open; // Escape then belongs to the dialog, not to the shelf or the sheet
+  const inDialog = () => askEl.open || optsEl.open || peekEl.open || $("spotlight-sitelen-mi").open; // Escape then belongs to the dialog, not to the shelf or the sheet
   const unsaved = () => { const cur = textEl.value.trim(); return !!cur && cur !== letGo && !recents.some((r) => r.text.trim() === cur); };
   function leaveNote(then, r) {
     // A browser without modal dialogs opens the note at once, as before.
@@ -2683,10 +2735,87 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     }
   }
 
+  // ---------- feature spotlight: sitelen mi ----------
+  // A feature spotlight is a one-time note that tells returning visitors about something new. This one: sitelen mi
+  // (sitelenmi.ilositelen.app), the sibling app where you draw your own font, is told about once, in a note
+  // from jan Pewi. Not on a first visit: the page is new enough then. It waits for a visit where nothing else is asking
+  // (no Update or one box offer, no dialog, sheet or panel open; the install band may stay up, the note sits over it)
+  // and comes a moment after the page has loaded and the look for a new version is done, unless
+  // the visitor has started already: a key, a tap or typing before then puts it off to the next visit, so it never
+  // lands on someone mid-task. Shown is told: it does not come again, whatever the answer.
+  // The four words are drawn from the strokes of jan Pewi's own font, made in sitelen mi (its SLMI table): x y pairs
+  // in a 1000 box, y down, a stroke per "|", a dot a stroke of one point.
+  // The switch: the spotlight stays off until sitelen mi is ready for everyone; then set SPOTLIGHT_SITELEN_MI to true
+  // (and bump sw.js). Till then ?spotlight=sitelen-mi in the address turns it on in this browser only, and lets it
+  // show once more (on a visit after the first, like for everyone); ?spotlight=off turns it off again. The address
+  // loses the word at once. A later spotlight can take the same ?spotlight=<its name>.
+  const SPOTLIGHT_SITELEN_MI = false;
+  {
+    const q = new URLSearchParams(location.search), name = q.get("spotlight");
+    if (name) {
+      if (name === "off") store.remove("spotlight-preview");
+      else { store.set("spotlight-preview", name); store.remove(`spotlight-${name}-seen`); }
+      q.delete("spotlight");
+      history.replaceState(history.state, "", location.pathname + (q.size ? "?" + q : "") + location.hash);
+    }
+  }
+  if (SPOTLIGHT_SITELEN_MI || store.get("spotlight-preview", "") === "sitelen-mi") {
+    const spotlight = $("spotlight-sitelen-mi");
+    const HAND = [
+      "518 172 505 315 502 432 492 462|492 462 449 475 412 515 346 626 309 668 308 692|505 475|508 488 502 498 505 645 495 775 502 818|508 488 545 501 563 515 616 578 691 695 718 715",
+      "515 558|668 548 666 570 678 598|358 568|582 123 648 125 702 135 724 148 728 158 732 285 742 378 765 482 772 605 798 765 795 875 788 905 778 917 758 922 282 911 272 898 278 828 275 708 252 532 232 159 255 148 295 142 468 138 582 123",
+      "165 395 175 458 194 511 235 572 265 605 302 633 372 666 428 685 485 695 555 688 601 654 722 465 737 432 738 402",
+      "463 453 455 428 461 368 486 308 509 276 545 249 605 225 655 240 675 278 682 345 672 385 644 448 612 472 585 478 463 453|462 455 455 465 455 518 465 588 495 702 508 802 528 848",
+    ];
+    const strokePath = (s) => {
+      const n = s.split(" ");
+      return n.length === 2 ? `M${n[0]},${n[1]}l.5,0` : "M" + n.map((v, k) => (k % 2 ? "," : k ? "L" : "") + v).join("");
+    };
+    let busy = false;
+    const started = () => { busy = true; };
+    for (const t of ["keydown", "pointerdown", "input"]) addEventListener(t, started, { capture: true, once: true });
+    const quiet = () => back && !window.__IS_ARTIFACT__ && !busy && !location.hash && store.get("spotlight-sitelen-mi-seen", "0") !== "1"
+      && $("update").hidden && $("try-onebox").hidden && !document.querySelector("dialog[open]") && !sheetOpen && (!shelfOpen || wide.matches);
+    const close = () => {
+      if (!spotlight.open || spotlight.classList.contains("leaving")) return;
+      spotlight.classList.add("leaving");
+      setTimeout(() => { spotlight.classList.remove("leaving"); spotlight.close(); }, 160);
+    };
+    // The card pops in after a short wait. Until it has, a tap does nothing: the note was opened unseen, and a tap
+    // then would close it for good. Registered first, so it runs before the buttons' own handlers.
+    let popped = false;
+    spotlight.addEventListener("click", (e) => { if (!popped) { e.preventDefault(); e.stopImmediatePropagation(); } }, { capture: true });
+    $("spotlight-later").addEventListener("click", close);
+    $("spotlight-go").addEventListener("click", () => setTimeout(close, 0)); // the link opens in a new tab first
+    spotlight.addEventListener("click", (e) => { // a tap on the scrim: the dialog itself, outside the card
+      if (e.target !== spotlight) return; // a button pressed with the keyboard reports 0,0 and would count as outside
+      const r = spotlight.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
+    });
+    const show = async () => {
+      if (!quiet() || typeof spotlight.showModal !== "function") return;
+      // Then look for a new version, so the note never covers the Update banner. When the look does not settle in
+      // time, the note waits for another visit. All is asked again after: the visitor may have started meanwhile.
+      if (!(await lookForUpdate()) || !quiet()) return;
+      $("spotlight-row").innerHTML = HAND.map((g, w) => `<span class="spotlight-box" style="--w:${w}"><svg viewBox="0 0 1000 1000" aria-hidden="true">${
+        g.split("|").map((s, i) => `<path pathLength="1" style="--i:${i}" d="${strokePath(s)}"/>`).join("")}</svg></span>`).join("");
+      store.set("spotlight-sitelen-mi-seen", "1");
+      popped = false;
+      spotlight.showModal();
+      setTimeout(() => { popped = true; }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600); // spotlight-pop: 220ms wait, 380ms pop
+    };
+    const later = () => setTimeout(show, 800);
+    if (document.readyState === "complete") later(); else addEventListener("load", later, { once: true });
+  }
+
   // ---------- offline, and updates ----------
   // sw.js serves the app from its cache, so a deploy ships a new sw.js. The browser installs that worker beside
   // the running one and leaves it waiting; the banner offers it, and the page reloads once it takes over.
   // The message and settings live in localStorage, so the reload keeps them.
+  // lookForUpdate() looks for a new version once more and settles true when it is known whether one is offered (the
+  // banner shows by then if so), false when the look took too long. The sitelen mi note waits for it; nothing else
+  // calls it, so a visit the note sits out asks for sw.js no more than before.
+  let lookForUpdate = async () => true;
   if ("serviceWorker" in navigator && !window.__IS_ARTIFACT__) {
     const sw = navigator.serviceWorker;
     const banner = $("update"), btn = $("update-btn");
@@ -2728,14 +2857,31 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     });
     sw.addEventListener("controllerchange", () => { if (asked) reload(); });
 
-    window.addEventListener("load", () => {
+    // The look: ask for sw.js once more (the answer says whether a new worker is installing), then wait for that
+    // worker to finish installing. track's listener was added first, so a new version is offered before this settles.
+    const check = async (reg) => {
+      await reg.update().catch(() => {}); // offline: nothing new to find
+      const worker = reg.installing;
+      if (worker) await new Promise((done) => {
+        const settle = () => { if (worker.state !== "installing") setTimeout(done, 0); };
+        worker.addEventListener("statechange", settle);
+        settle();
+      });
+      return true;
+    };
+    const registered = new Promise((done) => window.addEventListener("load", () => {
       sw.register("./sw.js").then((reg) => {
         watch(reg);
         // An installed app can stay open for days: look for a new version when it comes to the front, and hourly.
         document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
         setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
-      }).catch(() => {});
-    });
+        done(reg);
+      }).catch(() => done(null));
+    }));
+    lookForUpdate = () => Promise.race([
+      registered.then((reg) => (reg ? check(reg) : true)),
+      new Promise((done) => setTimeout(() => done(false), 10000)),
+    ]);
   }
 })();
 </script>
