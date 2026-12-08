@@ -1713,11 +1713,11 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     }
     // How many words the chosen font draws: a check when it is all of them, a warning with the number it lacks when not.
     const f = fontOf(state.font), miss = [...WORDS].filter((w) => f.lacks?.has(w)).length, b = (t) => el("b", {}, t);
-    const icon = el("span", { "aria-hidden": "true" });
+    const icon = el("span", { "aria-hidden": "true" }); // the chosen card already says which font
     icon.innerHTML = miss ? ICON_WARN : ICON_CHECK;
     countRow.replaceChildren(icon.firstChild, el("span", {}, ...(miss
-      ? [f.name + " can't draw ", b(`${miss} of the ${WORDS.size} words`), ". They are shown as letters."]
-      : [f.name + " draws ", b(`all ${WORDS.size} words`), "."])));
+      ? [b(`${WORDS.size - miss} of ${WORDS.size}`), " words"]
+      : [b(`All ${WORDS.size}`), " words"])));
   }
   function syncFontPick() {
     if (!optsEl.open || !fontsReady) return;
