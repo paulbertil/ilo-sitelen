@@ -531,6 +531,11 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 .wt-w b { background: var(--accent); color: var(--accent-ink); border-radius: 4px; padding: 0 3px; }
 .wt-m { font-size: 0.68rem; font-weight: 500; line-height: 1.15; color: var(--muted); text-align: center; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .wt.alt { border-style: dashed; }
+/* A word, alternate or mark the chosen font has no glyph for keeps its tile: an empty dotted slot where the glyph
+   goes, the one the one box gives such a word. */
+.wt.nofit .wt-g { display: block; width: 30px; height: 30px; border: 2px dotted var(--muted); border-radius: 8px; }
+.wt.mk.nofit .wt-g { width: 64px; }
+.wt.nofit .wt-w { color: var(--muted); }
 .wt.mk { grid-column: span 2; }
 .wt.ro { cursor: default; }
 .sheet-empty { color: var(--muted); font-size: 0.9rem; padding: 18px 0; margin: 0; }
@@ -2339,17 +2344,18 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     if (!f.url || !loaded.has(f.id)) return true;
     return parseLine(text, true).every((s) => !s.glyph || spell(s, f) != null);
   }
-  // The sheet shows only what the chosen font draws: a word it lacks, an alternate or a mark it has no glyph for is
-  // left out rather than shown as letters.
+  // The sheet shows every word in every font. A word the chosen font lacks, an alternate or a mark it has no glyph
+  // for, keeps its tile with an empty dotted slot for a glyph; a tap still adds it, and the image writes it as letters.
   function syncSheetGlyphs() {
     for (const g of sheetBody.querySelectorAll(".wt-g[data-g]")) {
-      setGlyphs(g, g.dataset.g);
-      g.parentNode.classList.toggle("nofit", !fits(g.dataset.g));
+      const t = g.parentNode, no = !fits(g.dataset.g);
+      t.classList.toggle("nofit", no);
+      t.title = t.dataset.t + (no ? ". Not in " + fontOf(state.font).name + ": written as letters" : "");
+      if (no) g.replaceChildren(); else setGlyphs(g, g.dataset.g);
     }
-    filterSheet();
   }
   function wordTile(word, gloss, alt) {
-    const t = el("button", { class: "wt" + (alt ? " alt" : ""), type: "button", title: word + ": " + gloss, onclick: () => tap(t, word, "word") },
+    const t = el("button", { class: "wt" + (alt ? " alt" : ""), type: "button", "data-t": word + ": " + gloss, onclick: () => tap(t, word, "word") },
       glyphSpan(word));
     const w = el("span", { class: "wt-w" });
     if (alt) w.append(word.slice(0, -1), el("b", {}, word.slice(-1))); else w.textContent = word;
@@ -2358,7 +2364,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     return t;
   }
   function markTile(mark, gloss, sample, kind) {
-    const t = el(kind ? "button" : "div", { class: "wt mk" + (kind ? "" : " ro"), title: mark + ": " + gloss },
+    const t = el(kind ? "button" : "div", { class: "wt mk" + (kind ? "" : " ro"), "data-t": mark + ": " + gloss },
       glyphSpan(sample), el("span", { class: "wt-w" }, mark), el("span", { class: "wt-m" }, gloss));
     if (kind) { t.type = "button"; t.addEventListener("click", () => tap(t, mark, kind)); }
     if (kind === "cartouche") cartoucheTile = t;
@@ -2384,7 +2390,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     sheetBuilt = true;
     syncSheetGlyphs();
   }
-  // Search by Latin word or English meaning, among the tiles the font draws; a group hides when none of its tiles show.
+  // Search by Latin word or English meaning; a group hides when none of its tiles show.
   function filterSheet() {
     if (!sheetBuilt) return;
     const q = sheetQ.value.trim().toLowerCase();
@@ -2392,7 +2398,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     for (const sec of sheetBody.querySelectorAll(".wg")) {
       let n = 0;
       for (const t of sec.querySelectorAll(".wt")) {
-        const hit = !t.classList.contains("nofit") && (!q || t.dataset.q.includes(q));
+        const hit = !q || t.dataset.q.includes(q);
         t.hidden = !hit; if (hit) n++;
       }
       sec.hidden = !n; shown += n;
