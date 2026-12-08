@@ -2738,7 +2738,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // ---------- a word on sitelen mi ----------
   // sitelen mi (sitelenmi.ilositelen.app), the sibling app where you draw your own font, is told about once, in a note
   // from jan Pewi. Not on a first visit: the page is new enough then. It waits for a visit where nothing else is asking
-  // (no Update or one box offer, no dialog, sheet or panel open) and comes a moment after the page has loaded, unless
+  // (no Update or one box offer, no dialog, sheet or panel open; the install band may stay up, the note sits over it)
+  // and comes a moment after the page has loaded and the look for a new version is done, unless
   // the visitor has started already: a key, a tap or typing before then puts it off to the next visit, so it never
   // lands on someone mid-task. Shown is told: it does not come again, whatever the answer.
   // The four words are drawn from the strokes of jan Pewi's own font, made in sitelen mi (its SLMI table): x y pairs
@@ -2765,18 +2766,28 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       news.classList.add("leaving");
       setTimeout(() => { news.classList.remove("leaving"); news.close(); }, 160);
     };
+    // The card pops in after a short wait. Until it has, a tap does nothing: the note was opened unseen, and a tap
+    // then would close it for good. Registered first, so it runs before the buttons' own handlers.
+    let seen = false;
+    news.addEventListener("click", (e) => { if (!seen) { e.preventDefault(); e.stopImmediatePropagation(); } }, { capture: true });
     $("news-later").addEventListener("click", close);
     $("news-go").addEventListener("click", () => setTimeout(close, 0)); // the link opens in a new tab first
-    news.addEventListener("click", (e) => { // a tap on the scrim, outside the card
+    news.addEventListener("click", (e) => { // a tap on the scrim: the dialog itself, outside the card
+      if (e.target !== news) return; // a button pressed with the keyboard reports 0,0 and would count as outside
       const r = news.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
     });
-    const show = () => {
+    const show = async () => {
+      // Wait for this visit's check for a new version, so the note never covers the Update banner. When the check
+      // does not settle in time, the note waits for another visit.
+      if (!(await updateChecked)) return;
       if (!quiet() || typeof news.showModal !== "function") return;
       $("news-row").innerHTML = HAND.map((g, w) => `<span class="news-box" style="--w:${w}"><svg viewBox="0 0 1000 1000" aria-hidden="true">${
         g.split("|").map((s, i) => `<path pathLength="1" style="--i:${i}" d="${strokePath(s)}"/>`).join("")}</svg></span>`).join("");
       store.set("news-sitelen-mi", "1");
+      seen = false;
       news.showModal();
+      setTimeout(() => { seen = true; }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600); // news-pop: 220ms wait, 380ms pop
     };
     const later = () => setTimeout(show, 800);
     if (document.readyState === "complete") later(); else addEventListener("load", later, { once: true });
@@ -2786,6 +2797,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // sw.js serves the app from its cache, so a deploy ships a new sw.js. The browser installs that worker beside
   // the running one and leaves it waiting; the banner offers it, and the page reloads once it takes over.
   // The message and settings live in localStorage, so the reload keeps them.
+  // updateChecked settles once this visit has looked for a new version, true when it is known whether one is offered
+  // (the banner shows by then if so), false when the look took too long. The sitelen mi note waits for it.
+  let updateChecked = Promise.resolve(true);
   if ("serviceWorker" in navigator && !window.__IS_ARTIFACT__) {
     const sw = navigator.serviceWorker;
     const banner = $("update"), btn = $("update-btn");
@@ -2827,14 +2841,30 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     });
     sw.addEventListener("controllerchange", () => { if (asked) reload(); });
 
-    window.addEventListener("load", () => {
-      sw.register("./sw.js").then((reg) => {
-        watch(reg);
-        // An installed app can stay open for days: look for a new version when it comes to the front, and hourly.
-        document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
-        setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
-      }).catch(() => {});
-    });
+    // The look: ask for sw.js once more (the answer says whether a new worker is installing), then wait for that
+    // worker to finish installing. track's listener was added first, so a new version is offered before this settles.
+    const check = async (reg) => {
+      await reg.update().catch(() => {}); // offline: nothing new to find
+      const worker = reg.installing;
+      if (worker) await new Promise((done) => {
+        const settle = () => { if (worker.state !== "installing") setTimeout(done, 0); };
+        worker.addEventListener("statechange", settle);
+        settle();
+      });
+      return true;
+    };
+    updateChecked = Promise.race([
+      new Promise((done) => window.addEventListener("load", () => {
+        sw.register("./sw.js").then((reg) => {
+          watch(reg);
+          // An installed app can stay open for days: look for a new version when it comes to the front, and hourly.
+          document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
+          setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+          return check(reg);
+        }).then(done, () => done(true));
+      })),
+      new Promise((done) => setTimeout(() => done(false), 10000)),
+    ]);
   }
 })();
 </script>
