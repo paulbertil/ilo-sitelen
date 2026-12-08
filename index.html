@@ -48,7 +48,10 @@ try {
   // No color is kept when the image's colors follow the theme: the sheet then takes --blank, the theme's own.
   const root = document.documentElement, box = /^(\d+)x(\d+)(#[0-9a-f]{6})?$/.exec(localStorage.getItem("ilo-sitelen:out-box") || "");
   if (box) { root.style.setProperty("--out-w", box[1] + "px"); root.style.setProperty("--out-ar", box[1] + " / " + box[2]); if (box[3]) root.style.setProperty("--out-bg", box[3]); }
-  if (localStorage.getItem("ilo-sitelen:onebox") === "1") root.classList.add("onebox-wait");
+  // Only where the box can be built: beta/onebox.js makes the same test and bows out without it, and the skeleton
+  // would then stand for nothing at every start.
+  const can = "onbeforeinput" in root && window.InputEvent && "getTargetRanges" in InputEvent.prototype;
+  if (can && localStorage.getItem("ilo-sitelen:onebox") === "1") root.classList.add("onebox-wait");
   // The one box keeps its height, with the window's width it had it at; at that width its skeleton stands as tall.
   const ed = /^(\d+)x(\d+(?:\.\d+)?)$/.exec(localStorage.getItem("ilo-sitelen:onebox-box") || "");
   if (ed && +ed[1] === innerWidth) root.style.setProperty("--ed-h", ed[2] + "px");
@@ -255,9 +258,13 @@ html.booting .out-wrap {
    takes the class off when the box is built, or could not be, and then the app shows as it is. */
 html.onebox-wait #text, html.onebox-wait #text::placeholder { color: transparent; }
 html.onebox-wait #text { height: var(--ed-h, 104px); background: var(--paper-2); }
+/* The skeleton takes no typing and no drag: words typed into it would not show, and the box that lands would take
+   the focus away from them. The page's script makes both inert as well, which keeps the keyboard out too. */
+html.onebox-wait :is(#text, .grip) { pointer-events: none; }
 html.onebox-wait #mirror { visibility: hidden; }
 html.onebox-wait #unknown { display: none; }
-html.onebox-wait .box::after {
+/* Not once the box is built (html.onebox): when its script lands before its styles, awen would sit over it. */
+html.onebox-wait:not(.onebox) .box::after {
   content: "awen"; position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
   font: 400 40px/1 "NasinNanpa"; color: var(--fg); opacity: 0;
   animation: awen-in 0.25s ease-out 0.3s forwards, awen 0.9s ease-in-out 0.55s infinite alternate;
@@ -265,7 +272,7 @@ html.onebox-wait .box::after {
 /* awen comes in only after a moment: a box that lands fast shows no glyph flashing by, only the empty box. */
 @keyframes awen-in { to { opacity: 0.55; } }
 @keyframes awen { from { opacity: 0.55; } to { opacity: 0.15; } }
-@media (prefers-reduced-motion: reduce) { html.onebox-wait .box::after { animation: awen-in 0.01s linear 0.3s forwards; } }
+@media (prefers-reduced-motion: reduce) { html.onebox-wait:not(.onebox) .box::after { animation: awen-in 0.01s linear 0.3s forwards; } }
 html.onebox-wait #stage { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; margin-top: -14px; padding: 0; border: 0; border-radius: 0; background: none; }
 html.onebox-wait #stage > :is(.lbl, .out-wrap, .wpop) { display: none; }
 html.onebox-wait #stage :is(.opts-btn, .actions) { position: static; }
@@ -273,9 +280,10 @@ html.onebox-wait #stage :is(.opts-btn, .actions) { position: static; }
 @media (max-width: 419px) { html.onebox-wait .copy-rest { display: none; } }
 @media (max-width: 369px) { html.onebox-wait .actions { gap: 4px; } html.onebox-wait #copy { padding: 0 12px; } }
 @media (max-width: 358px) { html.onebox-wait .copy-label { display: none; } html.onebox-wait #copy { width: 42px; padding: 0; } }
-/* The Preview chip of the one box: in the page from the start, shown with that box and its skeleton. */
+/* The Preview chip of the one box: in the page from the start, shown with its skeleton and then by beta/onebox.js
+   (.on). Not by html.onebox: an older copy of that file, still in a service worker's cache, adds a chip of its own. */
 .peek-open { display: none; }
-html.onebox .peek-open, html.onebox-wait .peek-open { display: inline-flex; }
+.peek-open.on, html.onebox-wait .peek-open { display: inline-flex; }
 .out-ring { position: absolute; inset: var(--bw); pointer-events: none; }
 .ring { position: absolute; box-sizing: border-box; border: 3px solid var(--accent); background: rgba(232, 197, 131, 0.28); border-radius: 12px; opacity: 0; transition: left .14s, top .14s, width .14s, height .14s, opacity .15s; }
 .ring.show { opacity: 1; }
@@ -2755,9 +2763,19 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     }
     // The page waits for the box with a skeleton of it in its place (html.onebox-wait, set in the head): until both files
     // are in, when the box is built or has bowed out, or until one of them fails or takes too long, and the app shows as it is.
-    const shown = () => document.documentElement.classList.remove("onebox-wait");
+    // Meanwhile the message box and its grip are inert: the skeleton takes no typing (the box, once built, keeps the
+    // textarea inert itself, and has taken the grip away).
+    const root = document.documentElement, grip = $("grip"), waiting = root.classList.contains("onebox-wait");
+    if (waiting) textEl.inert = grip.inert = true;
+    const shown = () => {
+      if (!root.classList.contains("onebox-wait")) return;
+      root.classList.remove("onebox-wait");
+      if (!root.classList.contains("onebox")) textEl.inert = grip.inert = false;
+    };
     if (oneboxEl.checked) {
-      window.__app = { parseLine, state, store, textEl, gloss, bare, runFor, below, setGlyphs, markTyping, WORDS, LEAD, FONT };
+      // preview: no longer used by beta/onebox.js, but an older copy of it, still in a service worker's cache, makes
+      // its Preview chip with it.
+      window.__app = { parseLine, state, store, textEl, gloss, bare, runFor, below, setGlyphs, markTyping, preview, WORDS, LEAD, FONT };
       const files = [el("link", { rel: "stylesheet", href: "beta/onebox.css" }), el("script", { src: "beta/onebox.js" })];
       let left = files.length;
       for (const f of files) { f.addEventListener("load", () => { if (!--left) shown(); }); f.addEventListener("error", shown); }

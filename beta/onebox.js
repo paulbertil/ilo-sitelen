@@ -40,8 +40,9 @@
   undoEl.type = "button"; undoEl.hidden = true; undoEl.title = "Undo"; undoEl.setAttribute("aria-label", "Undo");
   undoEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
   // Preview, right after Copy: the box shows the glyphs, not the image that is sent, so this opens the image
-  // itself, with its size, colors and lines, in a card (the app's, in index.html).
-  const peekEl = document.getElementById("peek-open");
+  // itself, with its size, colors and lines, in a card (the app's, in index.html). The chip is in the page; this file
+  // shows it, so a page served with an older copy of this file, which brings a chip of its own, does not show two.
+  document.getElementById("peek-open")?.classList.add("on");
   barLeft.append(document.getElementById("opts-btn"), undoEl);
   bar.append(barLeft, document.querySelector(".actions"));
   const tip = mk("div", "wpop"); // the app's own bubble for a tapped glyph: the glyph big, the word, its meaning
