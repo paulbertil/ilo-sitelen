@@ -315,7 +315,7 @@ button:active, .btn:active { transform: scale(0.98); }
 /* ---- A word on sitelen mi: a note from jan Pewi, on the ochre in both themes, shown once. Four words in jan Pewi's
    own hand (nasin sitelen pona mi) draw themselves stroke by stroke in dotted boxes, each set down at a slight
    lean like the pad they were drawn on. The scrim comes first and the card pops in a beat after it; the drawing
-   starts once the card has landed, and plays once. ---- */
+   starts as the card settles, and plays once. ---- */
 .news { width: min(380px, calc(100% - 32px)); background: var(--accent); color: var(--accent-ink); border-color: var(--accent-ink); }
 .news[open] { animation: news-pop 380ms cubic-bezier(.3, 1.5, .5, 1) 220ms both; }
 .news[open]::backdrop { animation: news-fade 200ms ease-out; }
@@ -334,7 +334,7 @@ button:active, .btn:active { transform: scale(0.98); }
 .news-box:nth-child(4) { transform: rotate(1.6deg); }
 .news-box svg { display: block; width: 84%; height: 84%; margin: 8%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 78; stroke-linecap: round; stroke-linejoin: round; }
 /* A stroke stays hidden until its turn, or its round cap would show as a dot. */
-.news-box path { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: news-draw .34s ease-in-out forwards; animation-delay: calc(.6s + var(--w) * .55s + var(--i) * .16s); }
+.news-box path { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: news-draw .34s ease-in-out forwards; animation-delay: calc(.45s + var(--w) * .55s + var(--i) * .16s); }
 @keyframes news-draw { 0% { opacity: 0; } 1% { opacity: 1; } 100% { opacity: 1; stroke-dashoffset: 0; } }
 .news h2 { margin: 0; font: 700 2rem/1.15 var(--font); }
 .news p { margin: 0; font-size: 0.95rem; font-weight: 500; line-height: 1.45; opacity: 0.85; }
@@ -2778,7 +2778,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       store.set("news-sitelen-mi", "1");
       news.showModal();
     };
-    const later = () => setTimeout(show, 1200);
+    const later = () => setTimeout(show, 800);
     if (document.readyState === "complete") later(); else addEventListener("load", later, { once: true });
   }
 
