@@ -312,6 +312,43 @@ button:active, .btn:active { transform: scale(0.98); }
 .ask-card p { margin: 0; color: var(--muted); font-size: 0.9rem; }
 .ask-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .ask-acts button { padding: 10px 16px; font-size: 0.9rem; }
+/* ---- A word on sitelen mi: a note from jan Pewi, on the ochre in both themes, shown once. Four words in jan Pewi's
+   own hand (nasin sitelen pona mi) draw themselves stroke by stroke in dotted boxes, each set down at a slight
+   lean like the pad they were drawn on. The scrim comes first and the card pops in a beat after it; the drawing
+   starts once the card has landed, and plays once. ---- */
+.news { width: min(380px, calc(100% - 32px)); background: var(--accent); color: var(--accent-ink); border-color: var(--accent-ink); }
+.news[open] { animation: news-pop 380ms cubic-bezier(.3, 1.5, .5, 1) 220ms both; }
+.news[open]::backdrop { animation: news-fade 200ms ease-out; }
+.news.leaving { animation: news-out 160ms ease forwards; }
+@keyframes news-pop { from { opacity: 0; transform: scale(.82); } }
+@keyframes news-fade { from { opacity: 0; } }
+@keyframes news-out { to { opacity: 0; transform: scale(.96); } }
+.news :focus-visible { outline-color: var(--accent-ink); }
+.news-card { display: grid; gap: 8px; padding: 22px 20px 20px; }
+.news-card:focus { outline: none; }
+.news-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 0 8px 10px; }
+.news-box { aspect-ratio: 1; border: 2px dashed rgb(18 17 16 / 0.45); border-radius: 12px; }
+.news-box:nth-child(1) { transform: rotate(-1.5deg); }
+.news-box:nth-child(2) { transform: rotate(1deg); }
+.news-box:nth-child(3) { transform: rotate(-0.8deg); }
+.news-box:nth-child(4) { transform: rotate(1.6deg); }
+.news-box svg { display: block; width: 84%; height: 84%; margin: 8%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 78; stroke-linecap: round; stroke-linejoin: round; }
+/* A stroke stays hidden until its turn, or its round cap would show as a dot. */
+.news-box path { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: news-draw .45s ease-in-out forwards; animation-delay: calc(.6s + var(--w) * .75s + var(--i) * .22s); }
+@keyframes news-draw { 0% { opacity: 0; } 1% { opacity: 1; } 100% { opacity: 1; stroke-dashoffset: 0; } }
+.news h2 { margin: 0; font: 700 2rem/1.15 var(--font); }
+.news p { margin: 0; font-size: 0.95rem; font-weight: 500; line-height: 1.45; opacity: 0.85; }
+.news b { font-weight: 700; }
+.news .news-sign { font-size: 1.05rem; font-weight: 700; opacity: 1; }
+.news-sign::before { content: "— "; }
+.news-acts { display: flex; gap: 8px; margin-top: 10px; }
+.news-acts > * { flex: 1 1 auto; }
+#news-go { flex-grow: 2; background: var(--accent-ink); color: var(--accent); border-color: var(--accent-ink); }
+#news-later { background: transparent; border-color: transparent; color: inherit; }
+@media (prefers-reduced-motion: reduce) {
+  .news[open], .news[open]::backdrop { animation: none; }
+  .news-box path { animation: none; opacity: 1; stroke-dashoffset: 0; }
+}
 /* A row: the glyph at the left across both lines of text, the name over the help, and the switch at the right. Size and
    Colors put their control on a third line across the row. A Names or Lines row is a label, so a tap anywhere flips it. */
 .setting {
@@ -757,6 +794,18 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   </div>
 </div>
 </dialog>
+<dialog class="opts news" id="news" aria-labelledby="news-title" aria-describedby="news-text">
+<div class="news-card" tabindex="-1" autofocus>
+  <div class="news-row" id="news-row" role="img" aria-label="nasin sitelen pona mi, drawn by hand in sitelen pona"></div>
+  <h2 id="news-title">toki!</h2>
+  <p id="news-text">I made a second app. <b>sitelen mi</b> lets you draw your own sitelen pona font, glyph by glyph, on screen or on paper. When it's done, add it here in Settings.</p>
+  <p class="news-sign">jan Pewi</p>
+  <div class="news-acts">
+    <a class="btn" id="news-go" href="https://sitelenmi.ilositelen.app" target="_blank" rel="noopener">Have a look</a>
+    <button type="button" id="news-later">Later</button>
+  </div>
+</div>
+</dialog>
 <div class="scrim" id="scrim" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1184,6 +1233,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     set(k, v) { try { localStorage.setItem("ilo-sitelen:" + k, v); } catch {} },
     remove(k) { try { localStorage.removeItem("ilo-sitelen:" + k); } catch {} },
   };
+  // Whether this browser has been here before: something of the app's is kept in it. Asked before the page keeps anything.
+  let back = false;
+  try { back = Object.keys(localStorage).some((k) => k.startsWith("ilo-sitelen:")); } catch {}
 
   // A font of the user's own, added on an earlier visit, joins the list before the stored pick is looked up in it.
   { let meta = null; try { meta = JSON.parse(store.get("own-font", "null")); } catch {} const f = ownFont(meta); if (f) FONTS.push(f); }
@@ -2000,7 +2052,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const askEl = $("ask");
   let askThen = null, askFor = null; // what to do after the answer, and the note being opened, if any
   let letGo = null; // text of the note last removed from Recents
-  const inDialog = () => askEl.open || optsEl.open || peekEl.open; // Escape then belongs to the dialog, not to the shelf or the sheet
+  const inDialog = () => askEl.open || optsEl.open || peekEl.open || $("news").open; // Escape then belongs to the dialog, not to the shelf or the sheet
   const unsaved = () => { const cur = textEl.value.trim(); return !!cur && cur !== letGo && !recents.some((r) => r.text.trim() === cur); };
   function leaveNote(then, r) {
     // A browser without modal dialogs opens the note at once, as before.
@@ -2681,6 +2733,53 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       document.head.append(el("link", { rel: "stylesheet", href: "beta/onebox.css" }));
       document.body.append(el("script", { src: "beta/onebox.js" }));
     }
+  }
+
+  // ---------- a word on sitelen mi ----------
+  // sitelen mi (sitelenmi.ilositelen.app), the sibling app where you draw your own font, is told about once, in a note
+  // from jan Pewi. Not on a first visit: the page is new enough then. It waits for a visit where nothing else is asking
+  // (no Update or one box offer, no dialog, sheet or panel open) and comes a moment after the page has loaded, unless
+  // the visitor has started already: a key, a tap or typing before then puts it off to the next visit, so it never
+  // lands on someone mid-task. Shown is told: it does not come again, whatever the answer.
+  // The four words are drawn from the strokes of jan Pewi's own font, made in sitelen mi (its SLMI table): x y pairs
+  // in a 1000 box, y down, a stroke per "|", a dot a stroke of one point.
+  {
+    const news = $("news");
+    const HAND = [
+      "518 172 505 315 502 432 492 462|492 462 449 475 412 515 346 626 309 668 308 692|505 475|508 488 502 498 505 645 495 775 502 818|508 488 545 501 563 515 616 578 691 695 718 715",
+      "515 558|668 548 666 570 678 598|358 568|582 123 648 125 702 135 724 148 728 158 732 285 742 378 765 482 772 605 798 765 795 875 788 905 778 917 758 922 282 911 272 898 278 828 275 708 252 532 232 159 255 148 295 142 468 138 582 123",
+      "165 395 175 458 194 511 235 572 265 605 302 633 372 666 428 685 485 695 555 688 601 654 722 465 737 432 738 402",
+      "463 453 455 428 461 368 486 308 509 276 545 249 605 225 655 240 675 278 682 345 672 385 644 448 612 472 585 478 463 453|462 455 455 465 455 518 465 588 495 702 508 802 528 848",
+    ];
+    const strokePath = (s) => {
+      const n = s.split(" ");
+      return n.length === 2 ? `M${n[0]},${n[1]}l.5,0` : "M" + n.map((v, k) => (k % 2 ? "," : k ? "L" : "") + v).join("");
+    };
+    let busy = false;
+    const started = () => { busy = true; };
+    for (const t of ["keydown", "pointerdown", "input"]) addEventListener(t, started, { capture: true, once: true });
+    const quiet = () => back && !window.__IS_ARTIFACT__ && !busy && !location.hash && store.get("news-sitelen-mi", "0") !== "1"
+      && $("update").hidden && $("try-onebox").hidden && !document.querySelector("dialog[open]") && !sheetOpen && (!shelfOpen || wide.matches);
+    const close = () => {
+      if (!news.open || news.classList.contains("leaving")) return;
+      news.classList.add("leaving");
+      setTimeout(() => { news.classList.remove("leaving"); news.close(); }, 160);
+    };
+    $("news-later").addEventListener("click", close);
+    $("news-go").addEventListener("click", () => setTimeout(close, 0)); // the link opens in a new tab first
+    news.addEventListener("click", (e) => { // a tap on the scrim, outside the card
+      const r = news.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
+    });
+    const show = () => {
+      if (!quiet() || typeof news.showModal !== "function") return;
+      $("news-row").innerHTML = HAND.map((g, w) => `<span class="news-box" style="--w:${w}"><svg viewBox="0 0 1000 1000" aria-hidden="true">${
+        g.split("|").map((s, i) => `<path pathLength="1" style="--i:${i}" d="${strokePath(s)}"/>`).join("")}</svg></span>`).join("");
+      store.set("news-sitelen-mi", "1");
+      news.showModal();
+    };
+    const later = () => setTimeout(show, 1200);
+    if (document.readyState === "complete") later(); else addEventListener("load", later, { once: true });
   }
 
   // ---------- offline, and updates ----------
