@@ -42,12 +42,15 @@
 try { const t = localStorage.getItem("ilo-sitelen:theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}
 // Until the first image is drawn its place is held by a blank sheet (html.booting), the size and color of the image
 // last shown here: the message is kept, so that is nearly always the image about to come.
-// With the one box on (beta), the message box stays empty and the preview away until that box is built (html.onebox-wait).
+// With the one box on (beta), a skeleton of that box stands in its place until it is built (html.onebox-wait).
 document.documentElement.classList.add("booting");
 try {
   const root = document.documentElement, box = /^(\d+)x(\d+)(#[0-9a-f]{6})$/.exec(localStorage.getItem("ilo-sitelen:out-box") || "");
   if (box) { root.style.setProperty("--out-w", box[1] + "px"); root.style.setProperty("--out-ar", box[1] + " / " + box[2]); root.style.setProperty("--out-bg", box[3]); }
   if (localStorage.getItem("ilo-sitelen:onebox") === "1") root.classList.add("onebox-wait");
+  // The one box keeps its height, with the window's width it had it at; at that width its skeleton stands as tall.
+  const ed = /^(\d+)x(\d+(?:\.\d+)?)$/.exec(localStorage.getItem("ilo-sitelen:onebox-box") || "");
+  if (ed && +ed[1] === innerWidth) root.style.setProperty("--ed-h", ed[2] + "px");
 } catch {}
 </script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -244,11 +247,30 @@ html.booting .out-wrap {
   animation: wait 0.9s ease-in-out infinite alternate;
 }
 @keyframes wait { from { opacity: 1; } to { opacity: 0.5; } }
-/* The one box (beta) is on its way: the message box holds its place with nothing in it, and the preview, which that
-   box replaces, stays away. The page's script takes the class off when the box is built, or could not be. */
+/* The one box (beta) is on its way: a skeleton of it stands in its place, so nothing moves when it lands. The message
+   box is empty, in that box's color and at the height it last had (--ed-h, from the script in the head), with the
+   glyph awen (to wait, to stay) breathing in the middle. The preview frame, which that box replaces, is laid out as
+   its row of chips, and they work. The notice under the box waits too: its place is under that row. The page's script
+   takes the class off when the box is built, or could not be, and then the app shows as it is. */
 html.onebox-wait #text, html.onebox-wait #text::placeholder { color: transparent; }
-html.onebox-wait :is(#mirror, #grip) { visibility: hidden; }
-html.onebox-wait #stage { display: none; }
+html.onebox-wait #text { height: var(--ed-h, 104px); background: var(--paper-2); }
+html.onebox-wait #mirror { visibility: hidden; }
+html.onebox-wait #unknown { display: none; }
+html.onebox-wait .box::after {
+  content: "awen"; position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  font: 400 40px/1 "NasinNanpa"; color: var(--fg); opacity: 0.4; animation: awen 0.9s ease-in-out infinite alternate;
+}
+@keyframes awen { from { opacity: 0.55; } to { opacity: 0.15; } }
+html.onebox-wait #stage { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; margin-top: -14px; padding: 0; border: 0; border-radius: 0; background: none; }
+html.onebox-wait #stage > :is(.lbl, .out-wrap, .wpop) { display: none; }
+html.onebox-wait #stage :is(.opts-btn, .actions) { position: static; }
+/* The row holds one chip more than the preview frame did, so Copy image shortens sooner, as in beta/onebox.css. */
+@media (max-width: 419px) { html.onebox-wait .copy-rest { display: none; } }
+@media (max-width: 369px) { html.onebox-wait .actions { gap: 4px; } html.onebox-wait #copy { padding: 0 12px; } }
+@media (max-width: 358px) { html.onebox-wait .copy-label { display: none; } html.onebox-wait #copy { width: 42px; padding: 0; } }
+/* The Preview chip of the one box: in the page from the start, shown with that box and its skeleton. */
+.peek-open { display: none; }
+html.onebox .peek-open, html.onebox-wait .peek-open { display: inline-flex; }
 .out-ring { position: absolute; inset: var(--bw); pointer-events: none; }
 .ring { position: absolute; box-sizing: border-box; border: 3px solid var(--accent); background: rgba(232, 197, 131, 0.28); border-radius: 12px; opacity: 0; transition: left .14s, top .14s, width .14s, height .14s, opacity .15s; }
 .ring.show { opacity: 1; }
@@ -593,7 +615,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   transition: opacity .2s, transform .2s; pointer-events: none; z-index: 60; /* above the cheat sheet */
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-@media (prefers-reduced-motion: reduce) { .toast, .shelf, .ring, body { transition: none; } button:active { transform: none; } html.booting .out-wrap, .card-blank { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .toast, .shelf, .ring, body { transition: none; } button:active { transform: none; } html.booting .out-wrap, .card-blank, html.onebox-wait .box::after { animation: none; } }
 </style>
 </head>
 <body>
@@ -656,6 +678,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       <button type="button" class="opts-btn" id="opts-btn" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="opts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg></button>
       <div class="actions">
         <button class="primary" id="copy" type="button" aria-label="Copy image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-label">Copy<span class="copy-rest"> image</span></span></button>
+        <button class="round peek-open" id="peek-open" type="button" aria-label="Preview image" title="Preview" aria-haspopup="dialog" aria-controls="peek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg></button>
         <button class="round" id="share" type="button" aria-label="Share" title="Share" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/></svg></button>
         <a class="btn round" id="save" download="sitelen-pona.png" href="#" aria-label="Save" title="Save" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg></a>
       </div>
@@ -1768,6 +1791,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   peekEl.addEventListener("close", () => { peekStyle = null; dropPeekUrl(); });
   const peekNote = $("peek-note");
   const preview = () => { peekNote.hidden = true; peekStyle = null; peekEl.showModal(); peekEl.scrollTop = 0; syncPeek(); };
+  $("peek-open").addEventListener("click", preview);
   // Copy in the card: the card closes on the copy, so the toast shows on the page. Where the clipboard is closed the
   // card stays, with a line on copying by hand from the image above it.
   $("peek-copy").addEventListener("click", async () => { if (await copyImage(true, peekOther())) peekEl.close(); else peekNote.hidden = false; });
@@ -2720,11 +2744,11 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       $("try-onebox-btn").addEventListener("click", () => { store.set("onebox-asked", "1"); store.set("onebox", "1"); location.reload(); });
       $("try-onebox-close").addEventListener("click", () => { store.set("onebox-asked", "1"); ask.hidden = true; });
     }
-    // The page waits for the box with its message box empty (html.onebox-wait, set in the head): until both files
+    // The page waits for the box with a skeleton of it in its place (html.onebox-wait, set in the head): until both files
     // are in, when the box is built or has bowed out, or until one of them fails or takes too long, and the app shows as it is.
     const shown = () => document.documentElement.classList.remove("onebox-wait");
     if (oneboxEl.checked) {
-      window.__app = { parseLine, state, store, textEl, gloss, bare, runFor, below, setGlyphs, markTyping, preview, WORDS, LEAD, FONT };
+      window.__app = { parseLine, state, store, textEl, gloss, bare, runFor, below, setGlyphs, markTyping, WORDS, LEAD, FONT };
       const files = [el("link", { rel: "stylesheet", href: "beta/onebox.css" }), el("script", { src: "beta/onebox.js" })];
       let left = files.length;
       for (const f of files) { f.addEventListener("load", () => { if (!--left) shown(); }); f.addEventListener("error", shown); }

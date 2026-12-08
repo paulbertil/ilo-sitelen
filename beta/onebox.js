@@ -14,7 +14,7 @@
   try { probeEl.contentEditable = "plaintext-only"; } catch {} // browsers without it throw here; "true" does for them
   if (!app || !("onbeforeinput" in probeEl) || !window.InputEvent || !("getTargetRanges" in InputEvent.prototype)) return;
 
-  const { parseLine, state, store, textEl, gloss, bare, runFor, below, setGlyphs, markTyping, preview, WORDS, LEAD, FONT } = app;
+  const { parseLine, state, store, textEl, gloss, bare, runFor, below, setGlyphs, markTyping, WORDS, LEAD, FONT } = app;
   const root = document.documentElement;
   let letters = store.get("onebox-letters", "0") === "1"; // each word's letters under its glyph, or glyphs only
 
@@ -41,12 +41,8 @@
   undoEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
   // Preview, right after Copy: the box shows the glyphs, not the image that is sent, so this opens the image
   // itself, with its size, colors and lines, in a card (the app's, in index.html).
-  const peekEl = mk("button", "round");
-  peekEl.type = "button"; peekEl.title = "Preview"; peekEl.setAttribute("aria-label", "Preview image"); peekEl.setAttribute("aria-haspopup", "dialog"); peekEl.setAttribute("aria-controls", "peek");
-  peekEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>';
-  peekEl.addEventListener("click", preview);
+  const peekEl = document.getElementById("peek-open");
   barLeft.append(document.getElementById("opts-btn"), undoEl);
-  document.getElementById("copy").after(peekEl);
   bar.append(barLeft, document.querySelector(".actions"));
   const tip = mk("div", "wpop"); // the app's own bubble for a tapped glyph: the glyph big, the word, its meaning
   tip.setAttribute("aria-hidden", "true");
@@ -331,6 +327,9 @@
     grip.addEventListener("dblclick", () => { ed.style.height = ""; store.remove("onebox-h"); placePop(); });
     ed.addEventListener("scroll", () => placePop());
   }
+  // The box's height is kept, with the window's width it had it at, so the page can hold that place at the next start
+  // while this file is on its way (the script in the head of index.html).
+  new ResizeObserver(() => { const h = shell.getBoundingClientRect().height; if (h) store.set("onebox-box", innerWidth + "x" + +h.toFixed(2)); }).observe(shell);
   const range = () => [Math.min(selA, selB), Math.max(selA, selB)];
   // Where the character before (dir -1) or after (dir 1) a place in the text ends. A character is what a reader sees
   // as one: an emoji or a UCSUR glyph is two code units, or more with its joiners, and Backspace takes all of it.
