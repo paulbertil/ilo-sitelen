@@ -2741,7 +2741,30 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 </script>
 
 <!-- Vercel Web Analytics, the HTML snippet: no cookies, no package. Served by the deployment once the product is enabled on the project. -->
-<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script>
+window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+// The page view is reported under the kind of visit in place of "/": /new, /returning or /installed, so the
+// dashboard's Pages panel splits visitors three ways. Only that word is sent. Nothing is stored for it and there is
+// no ID: a visit is returning when the service worker from an earlier visit already controls the page (it is
+// registered on load, so on a first visit it does not yet), and installed when the app runs from the Home Screen.
+// A forced reload skips the worker and counts as new, as does a browser that has dropped the site's data.
+// The address bar never shows these paths. The hash goes too: it can carry shared recents.
+(() => {
+  let kind = "new";
+  try {
+    if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) kind = "installed";
+    else if (navigator.serviceWorker && navigator.serviceWorker.controller) kind = "returning";
+  } catch (e) {}
+  window.va("beforeSend", (event) => {
+    try {
+      const url = new URL(event.url);
+      url.pathname = "/" + kind;
+      url.hash = "";
+      return { ...event, url: url.href };
+    } catch (e) { return event; }
+  });
+})();
+</script>
 <script defer src="/_vercel/insights/script.js"></script>
 
 </body></html>
