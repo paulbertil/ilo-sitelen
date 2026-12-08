@@ -2744,7 +2744,20 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // lands on someone mid-task. Shown is told: it does not come again, whatever the answer.
   // The four words are drawn from the strokes of jan Pewi's own font, made in sitelen mi (its SLMI table): x y pairs
   // in a 1000 box, y down, a stroke per "|", a dot a stroke of one point.
+  // The switch: the note stays off until sitelen mi is ready for everyone; then set NOTE_ON to true (and bump sw.js).
+  // Till then ?note in the address turns it on in this browser only, and lets it show once more (on a visit after
+  // the first, like for everyone); ?note=off turns it off again. The address loses the word at once.
+  const NOTE_ON = false;
   {
+    const q = new URLSearchParams(location.search);
+    if (q.has("note")) {
+      if (q.get("note") === "off") store.remove("note-preview");
+      else { store.set("note-preview", "1"); store.remove("news-sitelen-mi"); }
+      q.delete("note");
+      history.replaceState(history.state, "", location.pathname + (q.size ? "?" + q : "") + location.hash);
+    }
+  }
+  if (NOTE_ON || store.get("note-preview", "0") === "1") {
     const news = $("news");
     const HAND = [
       "518 172 505 315 502 432 492 462|492 462 449 475 412 515 346 626 309 668 308 692|505 475|508 488 502 498 505 645 495 775 502 818|508 488 545 501 563 515 616 578 691 695 718 715",
@@ -2778,10 +2791,10 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
     });
     const show = async () => {
-      // Wait for this visit's check for a new version, so the note never covers the Update banner. When the check
-      // does not settle in time, the note waits for another visit.
-      if (!(await updateChecked)) return;
       if (!quiet() || typeof news.showModal !== "function") return;
+      // Then look for a new version, so the note never covers the Update banner. When the look does not settle in
+      // time, the note waits for another visit. All is asked again after: the visitor may have started meanwhile.
+      if (!(await lookForUpdate()) || !quiet()) return;
       $("news-row").innerHTML = HAND.map((g, w) => `<span class="news-box" style="--w:${w}"><svg viewBox="0 0 1000 1000" aria-hidden="true">${
         g.split("|").map((s, i) => `<path pathLength="1" style="--i:${i}" d="${strokePath(s)}"/>`).join("")}</svg></span>`).join("");
       store.set("news-sitelen-mi", "1");
@@ -2797,9 +2810,10 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // sw.js serves the app from its cache, so a deploy ships a new sw.js. The browser installs that worker beside
   // the running one and leaves it waiting; the banner offers it, and the page reloads once it takes over.
   // The message and settings live in localStorage, so the reload keeps them.
-  // updateChecked settles once this visit has looked for a new version, true when it is known whether one is offered
-  // (the banner shows by then if so), false when the look took too long. The sitelen mi note waits for it.
-  let updateChecked = Promise.resolve(true);
+  // lookForUpdate() looks for a new version once more and settles true when it is known whether one is offered (the
+  // banner shows by then if so), false when the look took too long. The sitelen mi note waits for it; nothing else
+  // calls it, so a visit the note sits out asks for sw.js no more than before.
+  let lookForUpdate = async () => true;
   if ("serviceWorker" in navigator && !window.__IS_ARTIFACT__) {
     const sw = navigator.serviceWorker;
     const banner = $("update"), btn = $("update-btn");
@@ -2853,16 +2867,17 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       });
       return true;
     };
-    updateChecked = Promise.race([
-      new Promise((done) => window.addEventListener("load", () => {
-        sw.register("./sw.js").then((reg) => {
-          watch(reg);
-          // An installed app can stay open for days: look for a new version when it comes to the front, and hourly.
-          document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
-          setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
-          return check(reg);
-        }).then(done, () => done(true));
-      })),
+    const registered = new Promise((done) => window.addEventListener("load", () => {
+      sw.register("./sw.js").then((reg) => {
+        watch(reg);
+        // An installed app can stay open for days: look for a new version when it comes to the front, and hourly.
+        document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
+        setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+        done(reg);
+      }).catch(() => done(null));
+    }));
+    lookForUpdate = () => Promise.race([
+      registered.then((reg) => (reg ? check(reg) : true)),
       new Promise((done) => setTimeout(() => done(false), 10000)),
     ]);
   }
