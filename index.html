@@ -45,8 +45,9 @@ try { const t = localStorage.getItem("ilo-sitelen:theme"); if (t === "light" || 
 // With the one box on (beta), a skeleton of that box stands in its place until it is built (html.onebox-wait).
 document.documentElement.classList.add("booting");
 try {
-  const root = document.documentElement, box = /^(\d+)x(\d+)(#[0-9a-f]{6})$/.exec(localStorage.getItem("ilo-sitelen:out-box") || "");
-  if (box) { root.style.setProperty("--out-w", box[1] + "px"); root.style.setProperty("--out-ar", box[1] + " / " + box[2]); root.style.setProperty("--out-bg", box[3]); }
+  // No color is kept when the image's colors follow the theme: the sheet then takes --blank, the theme's own.
+  const root = document.documentElement, box = /^(\d+)x(\d+)(#[0-9a-f]{6})?$/.exec(localStorage.getItem("ilo-sitelen:out-box") || "");
+  if (box) { root.style.setProperty("--out-w", box[1] + "px"); root.style.setProperty("--out-ar", box[1] + " / " + box[2]); if (box[3]) root.style.setProperty("--out-bg", box[3]); }
   if (localStorage.getItem("ilo-sitelen:onebox") === "1") root.classList.add("onebox-wait");
   // The one box keeps its height, with the window's width it had it at; at that width its skeleton stands as tall.
   const ed = /^(\d+)x(\d+(?:\.\d+)?)$/.exec(localStorage.getItem("ilo-sitelen:onebox-box") || "");
@@ -1466,15 +1467,19 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       // A paint overtaken while its PNG was being made (another render, or a font picked that is still on its way)
       // does not land: whoever waited for it gets the paint that replaced it.
       if (lastPaint !== c) { resolve(renderPromise); return; }
+      // The first paint has landed: the blank sheet that held the image's place goes, even when no PNG came of it.
+      document.documentElement.classList.remove("booting");
+      // No PNG: the canvas is past what this browser will encode (a very long message at a big size). The image stays
+      // empty, with its alternative text, and the last image's size and color stay kept for the next visit.
+      if (!blob) return;
       currentBlob = blob;
       if (currentUrl) URL.revokeObjectURL(currentUrl);
       currentUrl = URL.createObjectURL(blob);
       outEl.src = currentUrl;
       saveLink.href = currentUrl;
-      // The first image is in: the blank sheet that held its place goes. Each image leaves its size and color for
-      // the sheet of the next visit (the script in the head).
-      document.documentElement.classList.remove("booting");
-      store.set("out-box", c.width + "x" + c.height + (STYLES.find((s) => s.id === styleId(state.style)) || STYLES[0]).bg);
+      // Each image leaves its size and color for the sheet of the next visit (the script in the head). Colors that
+      // follow the theme leave no color: the theme may have changed by then, and the sheet takes the theme's own blank.
+      store.set("out-box", c.width + "x" + c.height + (state.style === AUTO ? "" : (STYLES.find((s) => s.id === state.style) || STYLES[0]).bg));
       resolve(blob);
       if (pendingPaint) { pendingPaint.resolve(blob); pendingPaint = null; }
     }, "image/png"));
