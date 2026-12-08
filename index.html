@@ -496,8 +496,8 @@ body.shelf-open .shelf { transform: none; visibility: visible; transition: trans
 .card-img img { display: block; max-width: 100%; height: auto; border: 2px solid var(--line); border-radius: 8px; }
 /* A note whose font is on its way has no image yet. A blank sheet holds its place: the note's own color, and the
    size the note has in nasin nanpa (--w, --ar, set by the script), which is close to its own. It is the tap target, so
-   the note can still be opened. A long note's sheet stops where a folded image would. */
-.card-blank { display: block; box-sizing: content-box; width: min(100% - 4px, var(--w)); aspect-ratio: var(--ar); max-height: 144px; border: 2px solid var(--line); border-radius: 8px; background: var(--c); animation: wait 0.9s ease-in-out infinite alternate; }
+   the note can still be opened. A long note's sheet stops where its folded image would (--cap, set by foldCards). */
+.card-blank { display: block; box-sizing: content-box; width: min(100% - 4px, var(--w)); aspect-ratio: var(--ar); max-height: var(--cap, none); border: 2px solid var(--line); border-radius: 8px; background: var(--c); animation: wait 0.9s ease-in-out infinite alternate; }
 /* A note whose font could not load: a dashed box says so in the image's place, and is the tap target. It runs the
    card's width, where an image would hug its own. */
 .card-wait { display: flex; align-items: center; width: 100%; min-height: 56px; padding: 8px 12px; border: 2px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 0.84rem; text-align: left; }
@@ -1390,6 +1390,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   }
 
   let currentBlob = null, currentUrl = null, renderPromise = null;
+  let tooBig = false; // the last paint was past what the browser will encode, so there is no image to copy or share
   let lastPaint = null; // the canvas the preview shows, with its boxes
   let fontsReady = false;
 
@@ -1477,9 +1478,20 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       if (lastPaint !== c) { resolve(renderPromise); return; }
       // The first paint has landed: the blank sheet that held the image's place goes, even when no PNG came of it.
       document.documentElement.classList.remove("booting");
-      // No PNG: the canvas is past what this browser will encode (a very long message at a big size). The image stays
-      // empty, with its alternative text, and the last image's size and color stay kept for the next visit.
-      if (!blob) return;
+      // No PNG: the canvas is past what this browser will encode (a very long message at a big size). The last image
+      // goes, so the preview shows its alternative text, and Copy, Share, Save and the glyph tap have nothing to act on:
+      // they must not send the last message's image or ring glyphs that are not there. Whoever waited gets null. The
+      // last image's size and color stay kept for the next visit.
+      if (!blob) {
+        currentBlob = null; lastPaint = null; tapped = null; tooBig = true;
+        if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = null; }
+        outEl.removeAttribute("src"); saveLink.removeAttribute("href");
+        showTap();
+        resolve(null);
+        if (pendingPaint) { pendingPaint.resolve(null); pendingPaint = null; }
+        return;
+      }
+      tooBig = false;
       currentBlob = blob;
       if (currentUrl) URL.revokeObjectURL(currentUrl);
       currentUrl = URL.createObjectURL(blob);
@@ -1506,6 +1518,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2800);
   }
 
+  const TOO_BIG = "Too big for an image. Try a smaller size.";
   function blobNow() { return currentBlob ? Promise.resolve(currentBlob) : renderPromise; }
 
   // The image in another palette, for the Preview card's Dark and White: painted once the image itself is ready, so a
@@ -1528,6 +1541,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       toast("Copied. Paste it in your chat.");
       return true;
     } catch {
+      if (tooBig) { toast(TOO_BIG); return false; }
       // With the one box (beta) the image to press is in the Preview card, which says so itself (quiet).
       if (!quiet) toast(window.__onebox ? "Copying isn't allowed here. Open Preview, then press and hold the image." : "Copying isn't allowed here. Press and hold the image, then tap Copy.");
       return false;
@@ -1542,6 +1556,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       const waited = !currentBlob; // the font was on its way: by the time the image is there, the tap may be too old to share on
       try {
         const blob = await blobNow();
+        if (!blob) { toast(TOO_BIG); return; }
         // Taken once the image is in hand (a font on its way may have failed, and the image gone back to nasin nanpa)
         // and before the share sheet opens: a setting changed while it is open changes the preview, not the image sent.
         const entry = recentNow();
@@ -1938,6 +1953,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     n.style.setProperty("--w", c.width + "px");
     n.style.setProperty("--ar", c.width + " / " + c.height);
     n.style.setProperty("--c", (STYLES.find((s) => s.id === o.style) || STYLES[0]).bg);
+    n.dims = { w: c.width, h: c.height, ...c.fold }; // foldCards stops the sheet where this image would be folded
     return n;
   }
 
@@ -2051,15 +2067,25 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const unfolded = new Set(); // texts of the cards shown in full
   const CHEV = (cls, d) => '<svg class="' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
   const CHEVRONS = CHEV("down", "m6 9 6 6 6-6") + CHEV("up", "m6 15 6-6 6 6");
+  // Where an image of this size (w, h, lineH, pad: its paint) is folded when shown at most w wide, in shown pixels.
+  function foldOf(th, w) {
+    const scale = Math.min(w, th.w) / th.w, h = th.h * scale, lineH = th.lineH * scale, pad = th.pad * scale;
+    const fold = Math.max(FOLD, pad + 2 * lineH);
+    return { fold, fit: Math.floor((fold - pad) / lineH), tall: h > fold + lineH / 2 };
+  }
   function foldCards() {
     const w = cards.length ? cards[0][0].clientWidth - 24 : 0; // the card's 10px padding and the image's 2px frame, each side
     if (w <= 0) return; // no layout yet
     for (const [card, r, th, more] of cards) {
-      if (!th) { card.classList.remove("tall", "open"); continue; } // its font has not loaded yet: no image to fold
-      const shown = Math.min(w, th.w), scale = shown / th.w, h = th.h * scale;
-      const lineH = th.lineH * scale, pad = th.pad * scale;
-      const fold = Math.max(FOLD, pad + 2 * lineH), fit = Math.floor((fold - pad) / lineH);
-      const tall = h > fold + lineH / 2, open = tall && unfolded.has(r.text);
+      if (!th) {
+        // Its font has not loaded yet: no image to fold. A blank sheet stops where the image will be folded, so the
+        // card keeps its height when the image lands; a note that will be left whole keeps its whole sheet.
+        card.classList.remove("tall", "open");
+        const blank = card.querySelector(".card-blank");
+        if (blank) { const f = foldOf(blank.dims, w); blank.style.setProperty("--cap", f.tall ? Math.round(f.fold) + "px" : "none"); }
+        continue;
+      }
+      const { fold, fit, tall } = foldOf(th, w), open = tall && unfolded.has(r.text);
       card.classList.toggle("tall", tall);
       card.classList.toggle("open", open);
       card.style.setProperty("--fold", Math.round(fold) + "px");
