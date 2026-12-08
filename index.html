@@ -1539,6 +1539,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
         if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = null; }
         outEl.removeAttribute("src"); saveLink.removeAttribute("href");
         showTap();
+        syncPeek(); // no load event comes of a source taken away, and the Preview card must lose the image too
         resolve(null);
         if (pendingPaint) { pendingPaint.resolve(null); pendingPaint = null; }
         return;
@@ -1593,7 +1594,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       toast("Copied. Paste it in your chat.");
       return true;
     } catch {
-      if (tooBig) { toast(TOO_BIG); return false; }
+      if (tooBig) { if (!quiet) toast(TOO_BIG); return false; } // the Preview card (quiet) says so in its own note
       // With the one box (beta) the image to press is in the Preview card, which says so itself (quiet).
       if (!quiet) toast(window.__onebox ? "Copying isn't allowed here. Open Preview, then press and hold the image." : "Copying isn't allowed here. Press and hold the image, then tap Copy.");
       return false;
@@ -1841,7 +1842,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // while the card is open: a font still on its way shows the last image dimmed until it arrives, as the preview does.
   // Dark and White under the image show it in the other palette, for this card only: Copy (and a press on the image)
   // then sends what the card shows. The Colors setting is not touched, and the card opens on it again next time.
-  const peekEl = $("peek"), peekImg = $("peek-img"), peekSeg = $("peek-style");
+  const peekEl = $("peek"), peekImg = $("peek-img"), peekSeg = $("peek-style"), peekNote = $("peek-note");
+  const HOLD = peekNote.textContent; // the note's own line, on copying by hand; it also carries the too-big line
   let peekStyle = null; // the palette picked in the card, while it is open
   let peekUrl = null, peekOf = null; // the other palette's image, and the paint and palette it was made for
   const peekOther = () => (peekStyle && peekStyle !== styleId(state.style) ? peekStyle : null);
@@ -1857,6 +1859,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const other = peekOther(), shown = other || styleId(state.style);
     for (const b of peekSeg.children) b.setAttribute("aria-pressed", String(b.dataset.v === shown));
     peekImg.classList.toggle("waiting", outEl.classList.contains("waiting"));
+    // Too big for an image: the card shows none either, not the last message's, and says why where the image was.
+    peekImg.hidden = tooBig;
+    if (tooBig) { dropPeekUrl(); peekImg.removeAttribute("src"); peekNote.textContent = TOO_BIG; peekNote.hidden = false; return; }
     if (!other) { dropPeekUrl(); if (currentUrl && peekImg.src !== currentUrl) peekImg.src = currentUrl; return; }
     // The other palette's image is made from the paint the page holds. While a font is on its way there is none: the
     // last image stays, dimmed, and the paint that lands calls here again.
@@ -1873,8 +1878,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     peekStyle = b.dataset.v; syncPeek();
   });
   peekEl.addEventListener("close", () => { peekStyle = null; dropPeekUrl(); });
-  const peekNote = $("peek-note");
-  const preview = () => { peekNote.hidden = true; peekStyle = null; peekEl.showModal(); peekEl.scrollTop = 0; syncPeek(); };
+  const preview = () => { peekNote.hidden = true; peekNote.textContent = HOLD; peekStyle = null; peekEl.showModal(); peekEl.scrollTop = 0; syncPeek(); };
   $("peek-open").addEventListener("click", preview);
   // Copy in the card: the card closes on the copy, so the toast shows on the page. Where the clipboard is closed the
   // card stays, with a line on copying by hand from the image above it.
@@ -2841,14 +2845,16 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     }
     // The page waits for the box with a skeleton of it in its place (html.onebox-wait, set in the head): until both files
     // are in, when the box is built or has bowed out, or until one of them fails or takes too long, and the app shows as it is.
-    // Meanwhile the message box and its grip are inert: the skeleton takes no typing (the box, once built, keeps the
-    // textarea inert itself, and has taken the grip away).
+    // Meanwhile the message box and its grip are inert: the skeleton takes no typing. The box, once built, keeps the
+    // textarea inert itself. Its grip is a copy of this one, made while this one was inert, so the grip to free at the
+    // end is the one in the page by then: the copy, or this one where the box is late or has bowed out.
     const root = document.documentElement, grip = $("grip"), waiting = root.classList.contains("onebox-wait");
     if (waiting) textEl.inert = grip.inert = true;
     const shown = () => {
       if (!root.classList.contains("onebox-wait")) return;
       root.classList.remove("onebox-wait");
-      if (!root.classList.contains("onebox")) textEl.inert = grip.inert = false;
+      if (!root.classList.contains("onebox")) textEl.inert = false;
+      $("grip").inert = false;
     };
     if (oneboxEl.checked) {
       // preview: no longer used by beta/onebox.js, but an older copy of it, still in a service worker's cache, makes
