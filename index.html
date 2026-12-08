@@ -581,7 +581,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 .wt.mk { grid-column: span 2; }
 .wt.ro { cursor: default; }
 .sheet-empty { color: var(--muted); font-size: 0.9rem; padding: 18px 0; margin: 0; }
-.sheet-foot { margin: 0; padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: var(--bw) solid var(--line); font-size: 0.72rem; font-weight: 500; line-height: 1.35; color: var(--muted); }
+/* The sources, at the end of the list: they scroll with the words rather than taking room under them. */
+.sheet-foot { margin: 16px 0 0; padding: 10px 0 env(safe-area-inset-bottom, 0px); border-top: var(--bw) solid var(--line); font-size: 0.72rem; font-weight: 500; line-height: 1.35; color: var(--muted); }
 @media (min-width: 900px) {
   .sheet {
     left: auto; right: 0; top: 0; bottom: 0; height: auto; width: min(var(--sheet-w), 92vw);
@@ -724,8 +725,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     <input type="search" class="sheet-q" id="sheet-q" placeholder="Search a word or a meaning" aria-label="Search the cheat sheet" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
     <div class="sheet-preview" id="sheet-preview"><img id="sheet-img" alt="Your message so far"></div>
   </div>
-  <div class="sheet-body" id="sheet-body"></div>
-  <p class="sheet-foot">Word meanings follow Sonja Lang's public-domain dictionary in Toki Pona: The Language of Good (2014) and her word data at tokipona.org/nimi_pu.txt and tokipona.org/nimi_pi_pu_ala.txt. Which words count as rare follows lipu Linku's 2026 word survey (linku.la), and the very rare words are glossed after lipu Linku's dictionary (CC BY-SA 4.0).</p>
+  <div class="sheet-body" id="sheet-body"><p class="sheet-foot">Word meanings follow Sonja Lang's public-domain dictionary in Toki Pona: The Language of Good (2014) and her word data at tokipona.org/nimi_pu.txt and tokipona.org/nimi_pi_pu_ala.txt. Which words count as rare follows lipu Linku's 2026 word survey (linku.la), and the very rare words are glossed after lipu Linku's dictionary (CC BY-SA 4.0).</p></div>
 </section>
 <dialog class="opts" id="opts" aria-labelledby="opts-title">
 <div class="opts-card">
@@ -2486,7 +2486,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     for (const [mark, gloss, sample, kind, fixed] of MARKS) marks.append(markTile(mark, gloss, sample, kind, fixed));
     frag.append(el("section", { class: "wg" }, el("h3", {}, "Marks"), marks));
     frag.append(el("p", { class: "sheet-empty", id: "sheet-none", hidden: "" }, "No word matches. Try an English meaning, like “eat”."));
-    sheetBody.append(frag);
+    sheetBody.prepend(frag); // before the sources
     sheetBuilt = true;
     syncSheetGlyphs();
   }
