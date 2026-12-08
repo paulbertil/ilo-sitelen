@@ -60,6 +60,10 @@ The cheat sheet's landing rules (where a tapped word, glue mark or cartouche goe
 node scripts/test-place.mjs
 ```
 
+## Visit counts
+
+The app uses Vercel Web Analytics, without cookies. Each page view is reported as one of three kinds: `/new`, `/returning` or `/installed` (opened from the Home Screen). The kind is worked out from whether the offline service worker is already in place; nothing is stored for it, and no ID is sent.
+
 ## Credits
 
 Glyphs come from the [nasin nanpa](https://github.com/ETBCOR/nasin-nanpa) font by jan Itan, MIT licensed, the [linja pona](https://github.com/janSame/linja-pona) font by jan Same and David A Roberts, and the [sitelen seli kiwen](https://github.com/kreativekorp/sitelen-seli-kiwen) font by jan Lepeka (Rebecca Bettencourt). linja pona and sitelen seli kiwen are under the SIL Open Font License 1.1; the license texts are in `fonts/`. The embedded nasin nanpa is release 5.0.0-beta.3, converted to woff2 and otherwise untouched.
