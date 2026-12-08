@@ -249,7 +249,7 @@ html.booting .out-wrap {
 @keyframes wait { from { opacity: 1; } to { opacity: 0.5; } }
 /* The one box (beta) is on its way: a skeleton of it stands in its place, so nothing moves when it lands. The message
    box is empty, in that box's color and at the height it last had (--ed-h, from the script in the head), with the
-   glyph awen (to wait, to stay) breathing in the middle. The preview frame, which that box replaces, is laid out as
+   glyph awen (to wait, to stay) breathing in the middle once the wait has lasted a moment. The preview frame, which that box replaces, is laid out as
    its row of chips, and they work. The notice under the box waits too: its place is under that row. The page's script
    takes the class off when the box is built, or could not be, and then the app shows as it is. */
 html.onebox-wait #text, html.onebox-wait #text::placeholder { color: transparent; }
@@ -258,9 +258,13 @@ html.onebox-wait #mirror { visibility: hidden; }
 html.onebox-wait #unknown { display: none; }
 html.onebox-wait .box::after {
   content: "awen"; position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
-  font: 400 40px/1 "NasinNanpa"; color: var(--fg); opacity: 0.4; animation: awen 0.9s ease-in-out infinite alternate;
+  font: 400 40px/1 "NasinNanpa"; color: var(--fg); opacity: 0;
+  animation: awen-in 0.25s ease-out 0.3s forwards, awen 0.9s ease-in-out 0.55s infinite alternate;
 }
+/* awen comes in only after a moment: a box that lands fast shows no glyph flashing by, only the empty box. */
+@keyframes awen-in { to { opacity: 0.55; } }
 @keyframes awen { from { opacity: 0.55; } to { opacity: 0.15; } }
+@media (prefers-reduced-motion: reduce) { html.onebox-wait .box::after { animation: awen-in 0.01s linear 0.3s forwards; } }
 html.onebox-wait #stage { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; margin-top: -14px; padding: 0; border: 0; border-radius: 0; background: none; }
 html.onebox-wait #stage > :is(.lbl, .out-wrap, .wpop) { display: none; }
 html.onebox-wait #stage :is(.opts-btn, .actions) { position: static; }
@@ -615,7 +619,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   transition: opacity .2s, transform .2s; pointer-events: none; z-index: 60; /* above the cheat sheet */
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-@media (prefers-reduced-motion: reduce) { .toast, .shelf, .ring, body { transition: none; } button:active { transform: none; } html.booting .out-wrap, .card-blank, html.onebox-wait .box::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .toast, .shelf, .ring, body { transition: none; } button:active { transform: none; } html.booting .out-wrap, .card-blank { animation: none; } }
 </style>
 </head>
 <body>
