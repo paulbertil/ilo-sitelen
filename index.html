@@ -257,7 +257,8 @@ html.booting .out-wrap {
    its row of chips, and they work. The notice under the box waits too: its place is under that row. The page's script
    takes the class off when the box is built, or could not be, and then the app shows as it is. */
 html.onebox-wait #text, html.onebox-wait #text::placeholder { color: transparent; }
-html.onebox-wait #text { height: var(--ed-h, 104px); background: var(--paper-2); }
+/* With no height kept for this width, the box lands at its smallest: 104px of text inside its two borders. */
+html.onebox-wait #text { height: var(--ed-h, calc(104px + 2 * var(--bw))); background: var(--paper-2); }
 /* The skeleton takes no typing and no drag: words typed into it would not show, and the box that lands would take
    the focus away from them. The page's script makes both inert as well, which keeps the keyboard out too. */
 html.onebox-wait :is(#text, .grip) { pointer-events: none; }
@@ -1313,8 +1314,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     remove(k) { try { localStorage.removeItem("ilo-sitelen:" + k); } catch {} },
   };
   // Whether this browser has been here before: something of the app's is kept in it. Asked before the page keeps anything.
+  // The last image's size (out-box) does not count: every first paint keeps it, also on a visit where nothing was touched.
   let back = false;
-  try { back = Object.keys(localStorage).some((k) => k.startsWith("ilo-sitelen:")); } catch {}
+  try { back = Object.keys(localStorage).some((k) => k.startsWith("ilo-sitelen:") && k !== "ilo-sitelen:out-box"); } catch {}
 
   // A font of the user's own, added on an earlier visit, joins the list before the stored pick is looked up in it.
   { let meta = null; try { meta = JSON.parse(store.get("own-font", "null")); } catch {} const f = ownFont(meta); if (f) FONTS.push(f); }
