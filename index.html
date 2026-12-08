@@ -40,6 +40,15 @@
 <script>
 // A saved light or dark choice is applied before the first paint. Without one the CSS below follows the device.
 try { const t = localStorage.getItem("ilo-sitelen:theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}
+// Until the first image is drawn its place is held by a blank sheet (html.booting), the size and color of the image
+// last shown here: the message is kept, so that is nearly always the image about to come.
+// With the one box on (beta), the message box stays empty and the preview away until that box is built (html.onebox-wait).
+document.documentElement.classList.add("booting");
+try {
+  const root = document.documentElement, box = /^(\d+)x(\d+)(#[0-9a-f]{6})$/.exec(localStorage.getItem("ilo-sitelen:out-box") || "");
+  if (box) { root.style.setProperty("--out-w", box[1] + "px"); root.style.setProperty("--out-ar", box[1] + " / " + box[2]); root.style.setProperty("--out-bg", box[3]); }
+  if (localStorage.getItem("ilo-sitelen:onebox") === "1") root.classList.add("onebox-wait");
+} catch {}
 </script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -63,6 +72,7 @@ try { const t = localStorage.getItem("ilo-sitelen:theme"); if (t === "light" || 
   --accent: #e8c583;
   --accent-ink: #121110;
   --danger: #b3261e;
+  --blank: #ffffff; /* the image's own background while its colors follow the theme: White, or Dark in dark mode */
   --font: "Quicksand", "Avenir Next Rounded", ui-rounded, system-ui, sans-serif;
   --bw: 3px;
   --radius: 22px;
@@ -72,12 +82,12 @@ try { const t = localStorage.getItem("ilo-sitelen:theme"); if (t === "light" || 
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #24201a; --paper-2: #2e2922; --fg: #f5ecd7; --muted: #c8bc9f; --line: #f5ecd7; --danger: #ff8a80;
+    --bg: #24201a; --paper-2: #2e2922; --fg: #f5ecd7; --muted: #c8bc9f; --line: #f5ecd7; --danger: #ff8a80; --blank: #1b2120;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #24201a; --paper-2: #2e2922; --fg: #f5ecd7; --muted: #c8bc9f; --line: #f5ecd7; --danger: #ff8a80;
+  --bg: #24201a; --paper-2: #2e2922; --fg: #f5ecd7; --muted: #c8bc9f; --line: #f5ecd7; --danger: #ff8a80; --blank: #1b2120;
   color-scheme: dark;
 }
 
@@ -225,6 +235,20 @@ textarea::placeholder { color: var(--muted); opacity: 0.7; }
    lets taps and the long press through to the image. */
 .out-wrap { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
 #out.waiting { opacity: 0.4; } /* the chosen font is on its way; the last image stands dimmed until it arrives */
+/* Before the first image: a blank sheet in its place, sized and colored by the script in the head (or as the image of
+   an empty box, on a first visit). An image with no source would show its alternative text instead. */
+html.booting #out { display: none; }
+html.booting .out-wrap {
+  display: block; box-sizing: content-box; width: min(100% - 2 * var(--bw), var(--out-w, 122px)); aspect-ratio: var(--out-ar, 122 / 129);
+  border: var(--bw) solid var(--line); border-radius: 14px; background: var(--out-bg, var(--blank));
+  animation: wait 0.9s ease-in-out infinite alternate;
+}
+@keyframes wait { from { opacity: 1; } to { opacity: 0.5; } }
+/* The one box (beta) is on its way: the message box holds its place with nothing in it, and the preview, which that
+   box replaces, stays away. The page's script takes the class off when the box is built, or could not be. */
+html.onebox-wait #text, html.onebox-wait #text::placeholder { color: transparent; }
+html.onebox-wait :is(#mirror, #grip) { visibility: hidden; }
+html.onebox-wait #stage { display: none; }
 .out-ring { position: absolute; inset: var(--bw); pointer-events: none; }
 .ring { position: absolute; box-sizing: border-box; border: 3px solid var(--accent); background: rgba(232, 197, 131, 0.28); border-radius: 12px; opacity: 0; transition: left .14s, top .14s, width .14s, height .14s, opacity .15s; }
 .ring.show { opacity: 1; }
@@ -435,11 +459,15 @@ body.shelf-open .shelf { transform: none; visibility: visible; transition: trans
 .card.active .card-meta, .card.active .card-copy { color: inherit; }
 .card-img { display: flex; width: 100%; min-width: 0; justify-content: flex-start; border: 0; background: transparent; padding: 0; border-radius: 8px; }
 .card-img img { display: block; max-width: 100%; height: auto; border: 2px solid var(--line); border-radius: 8px; }
-/* A note whose font has not arrived has no image yet. A dashed box says so in its place and is the tap target, so the
-   note can still be opened; it runs the card's width, where an image would hug its own. */
+/* A note whose font is on its way has no image yet. A blank sheet holds its place: the note's own color, and the
+   size the note has in nasin nanpa (--w, --ar, set by the script), which is close to its own. It is the tap target, so
+   the note can still be opened. A long note's sheet stops where a folded image would. */
+.card-blank { display: block; box-sizing: content-box; width: min(100% - 4px, var(--w)); aspect-ratio: var(--ar); max-height: 144px; border: 2px solid var(--line); border-radius: 8px; background: var(--c); animation: wait 0.9s ease-in-out infinite alternate; }
+/* A note whose font could not load: a dashed box says so in the image's place, and is the tap target. It runs the
+   card's width, where an image would hug its own. */
 .card-wait { display: flex; align-items: center; width: 100%; min-height: 56px; padding: 8px 12px; border: 2px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 0.84rem; text-align: left; }
 .card.active .card-wait { color: inherit; border-color: currentColor; }
-.card.blank .card-win, .card.blank .card-clip { width: 100%; }
+.card.blank .card-win, .card.blank .card-clip, .card.blank .card-img { width: 100%; }
 .card-meta { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; color: var(--muted); }
 .card-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg); }
 .card.active .card-text { color: inherit; }
@@ -565,7 +593,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   transition: opacity .2s, transform .2s; pointer-events: none; z-index: 60; /* above the cheat sheet */
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-@media (prefers-reduced-motion: reduce) { .toast, .shelf, .ring, body { transition: none; } button:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .toast, .shelf, .ring, body { transition: none; } button:active { transform: none; } html.booting .out-wrap, .card-blank { animation: none; } }
 </style>
 </head>
 <body>
@@ -1416,6 +1444,10 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       currentUrl = URL.createObjectURL(blob);
       outEl.src = currentUrl;
       saveLink.href = currentUrl;
+      // The first image is in: the blank sheet that held its place goes. Each image leaves its size and color for
+      // the sheet of the next visit (the script in the head).
+      document.documentElement.classList.remove("booting");
+      store.set("out-box", c.width + "x" + c.height + (STYLES.find((s) => s.id === styleId(state.style)) || STYLES[0]).bg);
       resolve(blob);
       if (pendingPaint) { pendingPaint.resolve(blob); pendingPaint = null; }
     }, "image/png"));
@@ -1845,7 +1877,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const thumbs = new Map();
   function thumbOf(r) {
     // A recent is drawn in its own font. Until that has loaded (the shelf redraws when it does), or when it could not
-    // be, there is no thumbnail (null); the card's text line stands, and the card is not folded.
+    // be, there is no thumbnail (null): the card holds a blank sheet (blankOf) or says the font couldn't load, and is
+    // not folded.
     const o = settingsOf(r), f = fontOf(o.font);
     if (f.url && !loaded.has(f.id)) { loadFont(f.id); return null; }
     const key = JSON.stringify([r.text, o]);
@@ -1855,6 +1888,16 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       thumbs.set(key, { url: c.toDataURL("image/png"), w: c.width, h: c.height, ...c.fold });
     }
     return thumbs.get(key);
+  }
+
+  // The blank sheet of a recent whose font is on its way: the note's color, at the size the note has in nasin nanpa.
+  // That is close to its size in its own font, so the card barely moves when the image takes the sheet's place.
+  function blankOf(r) {
+    const o = settingsOf(r), c = paint(r.text, { ...o, font: "nasin" }), n = el("span", { class: "card-blank" });
+    n.style.setProperty("--w", c.width + "px");
+    n.style.setProperty("--ar", c.width + " / " + c.height);
+    n.style.setProperty("--c", (STYLES.find((s) => s.id === o.style) || STYLES[0]).bg);
+    return n;
   }
 
   function startOfDay(t) { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
@@ -1938,11 +1981,12 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
           el("span", { class: "card-time" }, timeAgo(r.at)),
           copy, del);
       }
-      // No thumbnail: the note's font is on its way or could not load. The button then holds a line saying which, so it
-      // keeps a size to tap; opening the note asks for the font again (openRecent).
+      // No thumbnail: the note's font is on its way or could not load. The button then holds a blank sheet, or a line
+      // saying the font couldn't load, so it keeps a size to tap; opening the note asks for the font again (openRecent).
+      // A font on its way says nothing: it is nearly always there within a moment, and the words would only flash by.
       const th = thumbOf(r), rf = fontOf(settingsOf(r).font);
       const face = th ? el("img", { src: th.url, alt: "" })
-        : el("span", { class: "card-wait" }, failed.has(rf.id) ? rf.name + " couldn't load. Tap to try again." : "Loading " + rf.name + "…");
+        : failed.has(rf.id) ? el("span", { class: "card-wait" }, rf.name + " couldn't load. Tap to try again.") : blankOf(r);
       const more = el("button", { class: "card-more", type: "button", "aria-expanded": "false", onclick: () => {
         if (unfolded.has(r.text)) unfolded.delete(r.text); else unfolded.add(r.text);
         foldCards();
@@ -2676,11 +2720,18 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       $("try-onebox-btn").addEventListener("click", () => { store.set("onebox-asked", "1"); store.set("onebox", "1"); location.reload(); });
       $("try-onebox-close").addEventListener("click", () => { store.set("onebox-asked", "1"); ask.hidden = true; });
     }
+    // The page waits for the box with its message box empty (html.onebox-wait, set in the head): until both files
+    // are in, when the box is built or has bowed out, or until one of them fails or takes too long, and the app shows as it is.
+    const shown = () => document.documentElement.classList.remove("onebox-wait");
     if (oneboxEl.checked) {
       window.__app = { parseLine, state, store, textEl, gloss, bare, runFor, below, setGlyphs, markTyping, preview, WORDS, LEAD, FONT };
-      document.head.append(el("link", { rel: "stylesheet", href: "beta/onebox.css" }));
-      document.body.append(el("script", { src: "beta/onebox.js" }));
-    }
+      const files = [el("link", { rel: "stylesheet", href: "beta/onebox.css" }), el("script", { src: "beta/onebox.js" })];
+      let left = files.length;
+      for (const f of files) { f.addEventListener("load", () => { if (!--left) shown(); }); f.addEventListener("error", shown); }
+      setTimeout(shown, 4000);
+      document.head.append(files[0]);
+      document.body.append(files[1]);
+    } else shown();
   }
 
   // ---------- offline, and updates ----------
