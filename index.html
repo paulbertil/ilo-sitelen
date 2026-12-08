@@ -2238,7 +2238,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     ["[ ]", "cartouche (a name)", "[ilo]", "cartouche"],
     [",", "in a name: one syllable per tick", "[pona,,]", "glue"],
     ["( )", "stretches pi, la, wile… under words", "pi(toki)", "long"],
-    ["Mali", "capital = name", nameToCartouche("Mali"), null],
+    ["Mali", "capital = name", nameToCartouche("Mali"), null, true], // a name is its own words: never shown on others
     [". ! ?", "start a new line", "toki. pona!", null],
   ];
 
@@ -2348,11 +2348,21 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // for, keeps its tile with an empty dotted slot for a glyph; a tap still adds it, and the image writes it as letters.
   function syncSheetGlyphs() {
     for (const g of sheetBody.querySelectorAll(".wt-g[data-g]")) {
-      const t = g.parentNode, no = !fits(g.dataset.g);
+      const t = g.parentNode, text = "m" in g.dataset ? markSample(g.dataset.g) : fits(g.dataset.g) ? g.dataset.g : null, no = text == null;
       t.classList.toggle("nofit", no);
       t.title = t.dataset.t + (no ? ". Not in " + fontOf(state.font).name + ": written as letters" : "");
-      if (no) g.replaceChildren(); else setGlyphs(g, g.dataset.g);
+      if (no) g.replaceChildren(); else setGlyphs(g, text);
     }
+  }
+  // A mark's tile is judged on the mark, not on the words of its sample: a font that lacks toki, as a half-drawn font
+  // of your own may, shows the mark on words it does have. The long glyph needs a head word with a long form.
+  // Null when the font cannot draw the mark on any of its words.
+  function markSample(text) {
+    if (fits(text)) return text;
+    const f = fontOf(state.font), has = [...WORDS].filter((w) => !f.lacks.has(w) && !NEWER.has(w)), head = has.find((w) => LONG.has(w));
+    let n = 0;
+    const alt = text.replace(/[a-z]+/g, (w, i) => (text[i + w.length] === "(" ? head : has[n++ % has.length]) || w);
+    return alt !== text && fits(alt) ? alt : null;
   }
   function wordTile(word, gloss, alt) {
     const t = el("button", { class: "wt" + (alt ? " alt" : ""), type: "button", "data-t": word + ": " + gloss, onclick: () => tap(t, word, "word") },
@@ -2363,9 +2373,11 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     t.dataset.q = (word + " " + gloss).toLowerCase();
     return t;
   }
-  function markTile(mark, gloss, sample, kind) {
+  function markTile(mark, gloss, sample, kind, fixed) {
+    const g = glyphSpan(sample);
+    if (!fixed) g.dataset.m = "";
     const t = el(kind ? "button" : "div", { class: "wt mk" + (kind ? "" : " ro"), "data-t": mark + ": " + gloss },
-      glyphSpan(sample), el("span", { class: "wt-w" }, mark), el("span", { class: "wt-m" }, gloss));
+      g, el("span", { class: "wt-w" }, mark), el("span", { class: "wt-m" }, gloss));
     if (kind) { t.type = "button"; t.addEventListener("click", () => tap(t, mark, kind)); }
     if (kind === "cartouche") cartoucheTile = t;
     if (kind === "long") longTile = t;
@@ -2383,7 +2395,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       frag.append(el("section", { class: "wg " + kind }, el("h3", {}, name), grid));
     }
     const marks = el("div", { class: "wg-grid" });
-    for (const [mark, gloss, sample, kind] of MARKS) marks.append(markTile(mark, gloss, sample, kind));
+    for (const [mark, gloss, sample, kind, fixed] of MARKS) marks.append(markTile(mark, gloss, sample, kind, fixed));
     frag.append(el("section", { class: "wg" }, el("h3", {}, "Marks"), marks));
     frag.append(el("p", { class: "sheet-empty", id: "sheet-none", hidden: "" }, "No word matches. Try an English meaning, like “eat”."));
     sheetBody.append(frag);
