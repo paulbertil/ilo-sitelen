@@ -453,12 +453,17 @@ label.setting { cursor: pointer; }
 .fontpick button[data-failed] small { display: block; }
 .fontpick button[data-failed] img { opacity: 0.4; }
 /* Your own font: the fourth card. Without one it is a dashed card with a plus that opens the file chooser; with one,
-   the font's own card, and under the grid a line on what it draws, with Change and Remove. */
+   the font's own card, with a small round Remove button in its top corner (to change fonts, remove and add again).
+   Under the grid, a line on how many words the chosen font draws. */
 .fontpick .fontadd { border-style: dashed; align-content: center; gap: 2px; }
 .fontpick .fontadd b { font-size: 1.6rem; line-height: 1; }
 .fontpick .fontadd small { display: block; }
-.fontown { grid-column: 1 / -1; min-width: 0; font-size: 0.82rem; font-weight: 500; line-height: 1.35; color: var(--muted); }
-.fontpick .fontown .linkbtn { display: inline; padding: 0; border: 0; border-radius: 3px; font-size: inherit; background: none; }
+.fontmine { position: relative; display: grid; min-width: 0; }
+.fontpick .fontmine .fontdel { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-width: 1.5px; border-radius: 999px; background: var(--bg); }
+.fontpick .fontdel svg { width: 14px; height: 14px; }
+.fontcount { grid-column: 1 / -1; min-width: 0; margin: 4px 0 0; display: flex; gap: 8px; align-items: flex-start; font-size: 0.86rem; font-weight: 500; line-height: 1.35; }
+.fontcount svg { flex: none; width: 18px; height: 18px; }
+.fontpick .fontcount span { overflow: visible; white-space: normal; }
 .filepick { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 /* A palette as a small round chip before its name. The Theme chip is half Dark, half White, since the image takes whichever
    the app shows: its gradient is set from the two palettes in the script. */
@@ -639,7 +644,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 .wt.mk { grid-column: span 2; }
 .wt.ro { cursor: default; }
 .sheet-empty { color: var(--muted); font-size: 0.9rem; padding: 18px 0; margin: 0; }
-.sheet-foot { margin: 0; padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: var(--bw) solid var(--line); font-size: 0.72rem; font-weight: 500; line-height: 1.35; color: var(--muted); }
+/* The sources, at the end of the list: they scroll with the words rather than taking room under them. */
+.sheet-foot { margin: 16px 0 0; padding: 10px 0 env(safe-area-inset-bottom, 0px); border-top: var(--bw) solid var(--line); font-size: 0.72rem; font-weight: 500; line-height: 1.35; color: var(--muted); }
 @media (min-width: 900px) {
   .sheet {
     left: auto; right: 0; top: 0; bottom: 0; height: auto; width: min(var(--sheet-w), 92vw);
@@ -783,8 +789,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     <input type="search" class="sheet-q" id="sheet-q" placeholder="Search a word or a meaning" aria-label="Search the cheat sheet" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
     <div class="sheet-preview" id="sheet-preview"><img id="sheet-img" alt="Your message so far"></div>
   </div>
-  <div class="sheet-body" id="sheet-body"></div>
-  <p class="sheet-foot">Word meanings follow Sonja Lang's public-domain dictionary in Toki Pona: The Language of Good (2014) and her word data at tokipona.org/nimi_pu.txt and tokipona.org/nimi_pi_pu_ala.txt. Which words count as rare follows lipu Linku's 2026 word survey (linku.la), and the very rare words are glossed after lipu Linku's dictionary (CC BY-SA 4.0).</p>
+  <div class="sheet-body" id="sheet-body"><p class="sheet-foot">Word meanings follow Sonja Lang's public-domain dictionary in Toki Pona: The Language of Good (2014) and her word data at tokipona.org/nimi_pu.txt and tokipona.org/nimi_pi_pu_ala.txt. Which words count as rare follows lipu Linku's 2026 word survey (linku.la), and the very rare words are glossed after lipu Linku's dictionary (CC BY-SA 4.0).</p></div>
 </section>
 <dialog class="opts" id="opts" aria-labelledby="opts-title">
 <div class="opts-card">
@@ -855,6 +860,16 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   <div class="ask-acts">
     <button type="button" class="primary" id="ask-save">Save</button>
     <button type="button" id="ask-drop">Don't save</button>
+  </div>
+</div>
+</dialog>
+<dialog class="opts" id="fontdel" aria-labelledby="fontdel-title" aria-describedby="fontdel-text">
+<div class="ask-card">
+  <h2 id="fontdel-title">Remove your font?</h2>
+  <p id="fontdel-text">Notes made in it are drawn in nasin nanpa. To use it again, add its file again.</p>
+  <div class="ask-acts">
+    <button type="button" class="primary" id="fontdel-yes">Remove</button>
+    <button type="button" id="fontdel-no" autofocus>Keep</button>
   </div>
 </div>
 </dialog>
@@ -1688,22 +1703,25 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     return el("button", { type: "button", "data-v": f.id, "aria-pressed": "false" }, img, el("span", {}, f.name), el("small", {}, "Couldn't load"));
   }
   for (const f of FONTS) if (!f.own) fontGroup.append(fontCard(f));
-  // Your own font: the fourth card, dashed with a plus until a font file is added. Then it is that font's card, and
-  // under the grid stand how many words it draws, Change (another file in its place) and Remove.
-  const ownRow = el("div", { class: "fontown" });
+  // Your own font: the fourth card, dashed with a plus until a font file is added. Then it is that font's card, with
+  // Remove as an icon in its corner. Under the grid stands how many words the
+  // chosen font draws, whichever it is.
+  const countRow = el("p", { class: "fontcount" });
   const ownFile = el("input", { type: "file", class: "filepick", accept: ".otf,.ttf,.woff,font/otf,font/ttf,font/woff", tabindex: "-1", "aria-hidden": "true",
     onchange: () => { const file = ownFile.files[0]; ownFile.value = ""; addOwn(file); } });
-  fontGroup.append(ownRow, ownFile);
+  fontGroup.append(countRow, ownFile);
+  const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 10"/></svg>';
+  const ICON_WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4M12 17.2v.1"/></svg>';
+  const ICON_BIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>';
   function syncOwn() {
     const f = FONTS.find((x) => x.own), pick = () => ownFile.click();
-    const link = (text, fn) => el("button", { type: "button", class: "linkbtn", onclick: fn }, text);
-    fontGroup.querySelector(`[data-v="${OWN}"]`)?.remove();
+    const del = f && el("button", { type: "button", class: "fontdel", "aria-label": "Remove " + f.name, title: "Remove " + f.name, onclick: askRemoveOwn });
+    if (del) del.innerHTML = ICON_BIN;
+    fontGroup.querySelector(".fontmine")?.remove();
     fontGroup.querySelector(".fontadd")?.remove();
     fontImgs.delete(OWN);
-    ownRow.before(f ? fontCard(f)
+    countRow.before(f ? el("div", { class: "fontmine" }, fontCard(f), del)
       : el("button", { type: "button", class: "fontadd", onclick: pick }, el("b", { "aria-hidden": "true" }, "+"), el("span", {}, "Your own font"), el("small", {}, ".otf, .ttf or .woff")));
-    ownRow.hidden = !f;
-    ownRow.replaceChildren(...(f ? [`Draws ${f.count} of the ${WORDS.size} words. `, link("Change", pick), " · ", link("Remove", removeOwn)] : []));
     syncFont();
   }
   // The font leaves the list, and with it all that was loaded, measured and drawn for it.
@@ -1755,6 +1773,17 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     syncOwn(); setFont(OWN); loadFont(OWN); render(); renderShelf();
     fontGroup.querySelector(`[data-v="${OWN}"]`).focus();
   }
+  // The bin asks first: the file is not kept anywhere else, so a font removed by a slip would have to be found again.
+  // A browser without modal dialogs removes it at once.
+  const fontdelEl = $("fontdel");
+  function askRemoveOwn() {
+    if (typeof fontdelEl.showModal !== "function") return removeOwn();
+    $("fontdel-title").textContent = "Remove " + fontOf(OWN).name + "?";
+    fontdelEl.showModal();
+  }
+  $("fontdel-yes").addEventListener("click", () => { fontdelEl.close(); removeOwn(); });
+  $("fontdel-no").addEventListener("click", () => fontdelEl.close());
+  fontdelEl.addEventListener("click", (e) => { if (e.target === fontdelEl) fontdelEl.close(); });
   function removeOwn() {
     const chosen = state.font === OWN;
     dropOwn();
@@ -1770,6 +1799,13 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       b.setAttribute("aria-pressed", String(b.dataset.v === state.font));
       b.toggleAttribute("data-failed", failed.has(b.dataset.v));
     }
+    // How many words the chosen font draws: a check when it is all of them, a warning with the number it lacks when not.
+    const f = fontOf(state.font), miss = [...WORDS].filter((w) => f.lacks?.has(w)).length, b = (t) => el("b", {}, t);
+    const icon = el("span", { "aria-hidden": "true" });
+    icon.innerHTML = miss ? ICON_WARN : ICON_CHECK;
+    countRow.replaceChildren(icon.firstChild, el("span", {}, ...(miss
+      ? [f.name + " has ", b(`${WORDS.size - miss} of ${WORDS.size}`), " words"]
+      : [f.name + " has ", b(`all ${WORDS.size}`), " words"])));
   }
   function syncFontPick() {
     if (!optsEl.open || !fontsReady) return;
@@ -2167,7 +2203,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const askEl = $("ask");
   let askThen = null, askFor = null; // what to do after the answer, and the note being opened, if any
   let letGo = null; // text of the note last removed from Recents
-  const inDialog = () => askEl.open || optsEl.open || peekEl.open || $("spotlight-sitelen-mi").open; // Escape then belongs to the dialog, not to the shelf or the sheet
+  const inDialog = () => askEl.open || fontdelEl.open || optsEl.open || peekEl.open || $("spotlight-sitelen-mi").open; // Escape then belongs to the dialog, not to the shelf or the sheet
   const unsaved = () => { const cur = textEl.value.trim(); return !!cur && cur !== letGo && !recents.some((r) => r.text.trim() === cur); };
   function leaveNote(then, r) {
     // A browser without modal dialogs opens the note at once, as before.
@@ -2565,7 +2601,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     for (const [mark, gloss, sample, kind, fixed] of MARKS) marks.append(markTile(mark, gloss, sample, kind, fixed));
     frag.append(el("section", { class: "wg" }, el("h3", {}, "Marks"), marks));
     frag.append(el("p", { class: "sheet-empty", id: "sheet-none", hidden: "" }, "No word matches. Try an English meaning, like “eat”."));
-    sheetBody.append(frag);
+    sheetBody.prepend(frag); // before the sources
     sheetBuilt = true;
     syncSheetGlyphs();
   }
