@@ -208,13 +208,13 @@
     if (!at || r.bottom < b.top + 4 || r.top > b.bottom - 4) { tip.classList.remove("show"); return; }
     const raw = text.slice(s.from, s.to), typed = s.t[0] === "[" || s.long ? raw : bare(raw.replace(LEAD, ""));
     const part = (cls, t) => { const n = mk("span", cls); n.textContent = t; return n; };
-    const glyph = mk("span", "wpop-glyph");
-    setGlyphs(glyph, s.t, [s]);
+    const glyph = mk("span", "wpop-glyph"), drawn = s.glyph && !runFor(s, 1, state.font).letters; // in letters: the word says them
+    if (drawn) setGlyphs(glyph, s.t, [s]);
     tip.replaceChildren(
-      ...(s.glyph ? [glyph] : []),
+      ...(drawn ? [glyph] : []),
       part("wpop-word", s.glyph && !s.name && !s.long && s.t[0] !== "[" ? bare(s.t) || s.t : s.t[0] === "[" && !s.name ? spaced(s.t) : typed),
       part("wpop-meaning", gloss(s)));
-    tip.className = "wpop show" + (s.t[0] === "[" || s.long || !s.glyph ? " wide" : "");
+    tip.className = "wpop show" + (s.t[0] === "[" || s.long || !drawn ? " wide" : "");
     const sh = host.getBoundingClientRect(), pw = tip.offsetWidth;
     tip.style.left = Math.max(6, Math.min(r.left + r.width / 2 - sh.left - pw / 2, host.clientWidth - 6 - pw)) + "px";
     tip.style.top = r.top - sh.top - tip.offsetHeight - 8 + "px";

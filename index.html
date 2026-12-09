@@ -2951,13 +2951,14 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     // The bubble: the glyph as the image draws it, and the word as it is drawn, or as typed for a name, a cartouche or
     // plain letters. TRAIL would strip a cartouche's closing bracket, so that one is taken whole.
     const raw = textEl.value.slice(s.from, s.to), typed = s.t[0] === "[" || s.long ? raw : bare(raw.replace(LEAD, ""));
-    const glyph = el("span", { class: "wpop-glyph" });
-    setGlyphs(glyph, s.t, [s]);
+    // A glyph the chosen font cannot draw is letters on the image, and the word beside it says them: no glyph then.
+    const glyph = el("span", { class: "wpop-glyph" }), drawn = s.glyph && !runFor(s, 1, state.font).letters;
+    if (drawn) setGlyphs(glyph, s.t, [s]);
     popEl.replaceChildren(
-      ...(s.glyph ? [glyph] : []),
+      ...(drawn ? [glyph] : []),
       el("span", { class: "wpop-word" }, s.glyph && !s.name && !s.long && s.t[0] !== "[" ? bare(s.t) || s.t : typed),
       el("span", { class: "wpop-meaning" }, gloss(s)));
-    popEl.className = "wpop show" + (s.t[0] === "[" || s.long || !s.glyph ? " wide" : "");
+    popEl.className = "wpop show" + (s.t[0] === "[" || s.long || !drawn ? " wide" : "");
     // It sits above the glyph's ring, centred on the glyph and kept just inside the sheet sideways. On the first line
     // it rises past the sheet's top edge rather than dropping under the glyph, where it would cover the next line or
     // the chips.
