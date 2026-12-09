@@ -1023,11 +1023,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // Past the chart: a font with a glyph here numbers the words after ku its own way (nasin nanpa 5.0.0-beta.3 does),
   // so none of them is taken from it but the seven that were charted first, pake to su, the same in every numbering.
   const UNUSED = [0xF19BB, 0xF19FF], SAME = new Set(CHART_AFTER_KU.slice(0, 7));
-  // The words a font made in sitelen mi draws long (its LONG). a and n came later, together with the la that holds
-  // the words before it, (tenpo ni) la: LATER. Nothing in a font's file says when it was made, but the reversed long
-  // glyph's two characters (U+F199A, U+F199B) came with them, so a font that has those draws all three long. One
-  // without them was made before, or has no la drawn: typed whole, a(kulijo jami) would show its brackets there.
-  const MI_LONG = new Set("pi a alasa anu awen kama ken kepeken lon n nanpa open pini sona tawa wile".split(" ")), LATER = new Set(["a", "n"]);
+  // The words a font made in sitelen mi draws long (its LONG). It also draws a la that holds the words before it,
+  // (tenpo ni) la, when la is drawn: such a font has the reversed long glyph's two characters (U+F199A, U+F199B).
+  const MI_LONG = new Set("pi a alasa anu awen kama ken kepeken lon n nanpa open pini sona tawa wile".split(" "));
   // The note on a font is in this form. One in an older form was made with other code points (see renewOwn).
   const NOTE = 3;
   // What else is looked for in the font: the zero-width joiner, the middle dot, and UCSUR's cartouche ends, stacking and
@@ -1055,6 +1053,11 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       const bits = core.split(/[&+\-]/), m = /^([a-z]+)([1-8])$/.exec(core);
       return (bits.length > 1 ? bits.every(draws) && mi.comps.has(core) : draws(core) || (!!m && draws(m[1]) && mi.vars.has(core))) ? core : null;
     };
+    // A piece of a long glyph, as typed, that is a join a font made in sitelen mi has not got (toki+pona not made
+    // there, or cleared since). Only such a font says which it has. In a long glyph the font's line stops at the sign
+    // of such a join, and the words after it stand full size outside the line: so there it is handed over as its
+    // words, and pi(toki+pona lili) is drawn as pi(toki pona lili).
+    const unmade = (t) => !!mi && /^[a-z0-9]+(?:[&+\-][a-z0-9]+)+$/.test(t) && piece(t) == null;
     // Words in letters side by side would read as one run of letters, and none would turn. Where nothing holds them
     // (a long glyph drawn as its words) a comma keeps them apart, which a font made in sitelen mi gives no width.
     const apart = (ws) => ws.reduce((out, w) => out + (/[a-z0-9]$/.test(out) && /^[a-z]/.test(w) ? "," : "") + w, "");
@@ -1064,12 +1067,14 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     // and cuts nothing, on a canvas and in the page.
     const GAP = "\u00A0";
     const fwd = has.has(0xF1997) && has.has(0xF1998), rev = has.has(0xF199A) && has.has(0xF199B);
-    // Does a font made in sitelen mi draw this head long (see MI_LONG)?
-    const held = (h) => MI_LONG.has(h) && (rev || !LATER.has(h));
     const join = {};
     if (has.has(0x200D)) join["&"] = "\u200D";
     if (has.has(0xF1995)) join["-"] = "\u{F1995}";
     if (has.has(0xF1996)) join["+"] = "\u{F1996}";
+    // The pieces of a long glyph with every join the font has not got taken apart into its words: as typed (ts), and
+    // as spelled (ws), where the join's character is left out.
+    const opened = (ts) => ts.flatMap((t) => (unmade(t) ? t.split(/[&+\-]/) : [t]));
+    const loose = (ws, ts) => ws.map((w, i) => (unmade(ts[i]) ? Object.values(join).reduce((s, j) => s.split(j).join(""), w) : w)).join("");
     const dot = has.has(0xF199C) ? "\u{F199C}" : has.has(0xB7) ? "·" : ".", colon = has.has(0xF199D) ? "\u{F199D}" : ":";
     return {
       id: OWN, own: true, name: meta.name.slice(0, 40) || "Your font", family: "OwnFont" + meta.v, v: meta.v, count: words.length,
@@ -1099,15 +1104,16 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       nameMarks: !!mi && mi.rules >= 2,
       // Without the long glyph characters a long glyph is drawn as its words, without the line, as linja pona does.
       // So is one whose head a font made in sitelen mi does not draw long.
-      lined: (L) => (L.rev ? rev : fwd && (!mi || held(L.head))),
+      lined: (L) => (L.rev ? rev : fwd && (!mi || MI_LONG.has(L.head))),
       // ws: the pieces as spelled; ts: as typed. With a piece in letters the long glyph is typed whole, pi(kulijo jami)
       // or (kulijo jami)la, with no space before la, where a canvas would cut the text. That is if the font has every
       // piece that way and draws the head long; else it is drawn as its words, whatever the head and the way it runs:
       // letters between the long glyph's characters would be one run of letters.
-      long: (L, ws, ts) => (mi && ts.some(needs) ? ((L.rev ? rev : fwd && held(L.head)) && ts.every((t) => piece(t) != null) ? (L.rev ? "(" + ts.join(GAP) + ")la" : L.head + "(" + ts.join(GAP) + ")")
+      // Either way a join the font has not got goes in as its words (see unmade), and the line holds them all.
+      long: (L, ws, ts) => (mi && ts.some(needs) ? ((L.rev ? rev : fwd && MI_LONG.has(L.head)) && opened(ts).every((t) => piece(t) != null) ? (L.rev ? "(" + opened(ts).join(GAP) + ")la" : L.head + "(" + opened(ts).join(GAP) + ")")
           : L.rev ? apart(ws) + AT.get("la") : AT.get(L.head) + apart(ws))
-        : L.rev ? (rev ? "\u{F199A}" + ws.join("") + "\u{F199B}" : apart(ws)) + AT.get("la")
-        : AT.get(L.head) + (fwd ? "\u{F1997}" + ws.join("") + "\u{F1998}" : apart(ws))),
+        : L.rev ? (rev ? "\u{F199A}" + loose(ws, ts) + "\u{F199B}" : apart(ws)) + AT.get("la")
+        : AT.get(L.head) + (fwd ? "\u{F1997}" + loose(ws, ts) + "\u{F1998}" : apart(ws))),
       punct: (p) => p.replace(/,/g, "").replace(/\./g, dot).replace(/:/g, colon),
     };
   }
