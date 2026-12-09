@@ -1082,7 +1082,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       // Undefined for one that goes by code points.
       typed: mi ? (core) => (needs(core) ? piece(core) : undefined) : null,
       join,
-      cart: has.has(0xF1990) && has.has(0xF1991) ? (ws) => (ws.some(typed) ? "[" + ws.join(GAP) + "]" : "\u{F1990}" + ws.map((w) => AT.get(w)).join("") + "\u{F1991}") : null,
+      cart: has.has(0xF1990) && has.has(0xF1991) ? (ws) => (ws.some(needs) ? "[" + ws.join(GAP) + "]" : "\u{F1990}" + ws.map((w) => AT.get(w)).join("") + "\u{F1991}") : null,
       // Without the long glyph characters a long glyph is drawn as its words, without the line, as linja pona does.
       lined: (L) => (L.rev ? rev : fwd),
       // ws: the pieces as spelled; ts: as typed. With a piece in letters the long glyph is typed whole, pi(kulijo jami),
@@ -1219,6 +1219,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // A glyph segment spelled for font f, or null when f cannot draw all of it.
   // A long glyph, pi(toki pona), is spelled from its words, each spelled on its own; the font's long() joins them.
   // Syllable ticks in a cartouche, [pona,,], are not spelled, since a comma does not split into words.
+  // A variant the font has, [kulijo1 su], is a piece of a name as it stands between spaces: it does not split into
+  // words, and only a font made in sitelen mi says which it has.
   function spell(seg, f) {
     const can = (w) => WORDS.has(w) && !f.lacks.has(w);
     if (seg.long) {
@@ -1230,10 +1232,11 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     }
     if (seg.t[0] === "[") {
       const end = seg.t.indexOf("]"), inner = seg.t.slice(1, end);
-      const ws = (seg.parts || [inner]).map((p) => splitWords(p, can));
+      const own = (p) => { const m = /^([a-z]+)([1-8])$/.exec(p); return !!m && !!f.variant && can(m[1]) && f.variant(m[1], +m[2]); };
+      const ws = (seg.parts || [inner]).map((p) => (own(p) ? [p] : splitWords(p, can)));
       if (ws.some((w) => !w)) return null;
       const flat = ws.flat();
-      return f.cart && flat.every(can) ? f.cart(flat) + f.punct(seg.t.slice(end + 1)) : null;
+      return f.cart && flat.every((w) => can(w) || own(w)) ? f.cart(flat) + f.punct(seg.t.slice(end + 1)) : null;
     }
     const p = (seg.t.match(TRAIL) || [""])[0], core = seg.t.slice(0, seg.t.length - p.length);
     if (!core) return f.punct(p);

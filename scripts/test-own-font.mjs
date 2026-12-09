@@ -70,6 +70,9 @@ t("the words sitelen mi draws long", [...MI_LONG], said.long);
   t("all.otf with U+F199A and U+F199B: letters are kept apart, code points go between the two", sent(turned, "(kulijo jami) la (toki pona) la").map(cp), [cp("kulijo,jami" + ch("la")), cp("\u{F199A}" + ch("toki") + ch("pona") + "\u{F199B}" + ch("la"))]);
   t("all.otf: a name goes by code points, with a word after ku too", sent(f, "[pake su] [toki pona]").map(cp), [cp("\u{F1990}" + ch("pake") + ch("su") + "\u{F1991}"), cp("\u{F1990}" + ch("toki") + ch("pona") + "\u{F1991}")]);
   t("all.otf: a name with a word in letters is typed whole", sent(f, "[kulijo su]").map(cp), [cp("[kulijo\u00A0su]")]);
+  // A variant stands in a name as it was typed, between spaces, and takes the name into letters like a word without a code point.
+  t("all.otf: a name with a variant is typed whole, of a word up to ku too", sent(f, "[kulijo1 su] [pana1 su] [su kulijo1] [pana1]").map(cp), [cp("[kulijo1\u00A0su]"), cp("[pana1\u00A0su]"), cp("[su\u00A0kulijo1]"), cp("[pana1]")]);
+  t("all.otf: a variant the font has not got, or one run into the next word, leaves the name as letters", sent(f, "[pana2 su] [toki1 su] [kulijo1su]"), [null, null, null]);
   // A space would cut the text in two on a canvas, where Chrome shapes word by word: a no-break space goes between.
   t("all.otf: nothing typed whole holds a space", sent(f, "pi(kulijo nimisin jami) [kulijo su po] wile(kulijo)").filter((x) => / /.test(x)), []);
   // nasin nanpa is not handed a variant it does not have: it would draw the word and a digit.
