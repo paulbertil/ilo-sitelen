@@ -41,7 +41,8 @@ t("164 words have a code point, 17 have none", [AT.size, [...WORDS].filter((w) =
 t("44 words come after ku", [AFTER_KU.size, AFTER_KU.has("pake"), AFTER_KU.has("ku")], [44, true, false]);
 t("the words sitelen mi draws long", [...MI_LONG], said.long);
 
-// 2. A font made in sitelen mi with every word drawn, pana1 and kulijo1, and three compounds. A segment that needs
+// 2. A font made in sitelen mi with every word drawn, pana1 and kulijo1, three compounds, and one made and then
+// cleared (pona-toki), which is not in the font. A segment that needs
 // letters (a word without a code point, a variant) is in letters all through: the browser shapes letters and code points apart,
 // and a long glyph, a name or a compound of both would fall into its pieces.
 {
@@ -60,6 +61,8 @@ t("the words sitelen mi draws long", [...MI_LONG], said.long);
   t("all.otf: a long glyph with a word in letters is typed whole", sent(f, "pi(kulijo nimisin) pi(toki kulijo1) wile(toki-pona kulijo)"), ["pi(kulijo\u00A0nimisin)", "pi(toki\u00A0kulijo1)", "wile(toki-pona\u00A0kulijo)"]);
   t("all.otf: a long glyph of words on the chart goes by code points", sent(f, "pi(toki pona) pi(pake nimisin)").map(cp), [cp(ch("pi") + "\u{F1997}" + ch("toki") + ch("pona") + "\u{F1998}"), cp(ch("pi") + "\u{F1997}" + ch("pake") + ch("nimisin") + "\u{F1998}")]);
   t("all.otf: typed whole, a join in it must be made: else the words, kept apart", sent(f, "pi(kulijo toki+pona)").map(cp), [cp(ch("pi") + "kulijo" + ch("toki") + "\u{F1996}" + ch("pona"))]);
+  // Clear in sitelen mi keeps a compound under compounds with an empty drawing, and leaves it out of the font.
+  t("all.otf: a cleared compound is not made: typed whole, it falls back to its words too", sent(f, "pi(pona-toki kulijo)").map(cp), [cp(ch("pi") + ch("pona") + "\u{F1995}" + ch("toki") + "kulijo")]);
   t("all.otf: a long glyph the font draws as its words keeps letters apart", sent(f, "(kulijo jami) la").map(cp), [cp("kulijo,jami" + ch("la"))]);
   t("all.otf: so does a long a or n, which sitelen mi does not draw long", sent(f, "a(kulijo jami) n(kulijo pana1) a(pona kulijo) a(toki pona)").map(cp), [cp(ch("a") + "kulijo,jami"), cp(ch("n") + "kulijo,pana1"), cp(ch("a") + ch("pona") + "kulijo"), cp(ch("a") + "\u{F1997}" + ch("toki") + ch("pona") + "\u{F1998}")]);
   // The same font with the reversed long glyph's characters, which sitelen mi does not write yet.
@@ -72,6 +75,8 @@ t("the words sitelen mi draws long", [...MI_LONG], said.long);
   // nasin nanpa is not handed a variant it does not have: it would draw the word and a digit.
   const seg = (s) => parseLine(s, false)[0];
   t("nasin nanpa: kulijo1 is past its alternates, pana1 and ni8 are not", [pastAlt(seg("kulijo1")), pastAlt(seg("pana1")), pastAlt(seg("ni8")), pastAlt(seg("wile1(pona)")), pastAlt(seg("pi(kulijo1)"))], [true, false, false, false, true]);
+  // A name holds its words run together, [janmute1]: an alternate after another word is still nasin nanpa's own.
+  t("nasin nanpa: a name goes to it whatever alternate it holds", ["[jan mute1]", "[mi a2]", "[pona ni3]", "[jan 2]", "[mute1 jan]", "[ni3]", "[janmute1]"].map((s) => pastAlt(seg(s))), [false, false, false, false, false, false, false]);
   // The note kept of it gives the same font back.
   const again = ownFont(JSON.parse(JSON.stringify(f.note)));
   t("all.otf: the note kept of it reads back as the same font", [ownStale(f.note), [...again.lacks], sent(again, "kulijo1 pana1 nimisin pake-toki")], [false, [], sent(f, "kulijo1 pana1 nimisin pake-toki")]);

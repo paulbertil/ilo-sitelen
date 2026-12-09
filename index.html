@@ -1145,16 +1145,17 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const has = [...[...AT.values()].map((ch) => ch.codePointAt(0)), ...OWN_MARKS].filter(there);
     const off = runs.some(([a, b]) => a <= UNUSED[1] && b >= UNUSED[0]);
     // SLMI: a word is in the font when it has strokes there, a variant when it has strokes and its word is in the
-    // font, a compound (under compounds, as toki-pona) when both its words are (as sitelen mi's buildFont leaves the
-    // others out). A table that does not read is no table.
+    // font, a compound (under compounds, as toki-pona) when both its words are and its own drawing, if it has one,
+    // is not an empty one: Clear there leaves it under compounds with [] for a drawing (sitelen mi's buildFont leaves
+    // both kinds out, and the two words stay two glyphs). A table that does not read is no table.
     let mi;
     try {
       const made = tables.SLMI && JSON.parse(new TextDecoder().decode(new Uint8Array(tables.SLMI.buffer, tables.SLMI.byteOffset, tables.SLMI.byteLength)).replace(/\0+$/, ""));
       if (made && made.app === "sitelen mi" && made.glyphs && typeof made.glyphs === "object") {
-        const inked = (k) => Array.isArray(made.glyphs[k]) && made.glyphs[k].length > 0;
+        const inked = (k) => Array.isArray(made.glyphs[k]) && made.glyphs[k].length > 0, cleared = (k) => Array.isArray(made.glyphs[k]) && !made.glyphs[k].length;
         const words = [...WORDS].filter((w) => !AT.has(w) && inked(w)), inFont = (w) => (AT.has(w) ? has.includes(AT.get(w).codePointAt(0)) : words.includes(w));
         mi = { words, vars: Object.keys(made.glyphs).filter((k) => { const m = /^([a-z]+)([1-8])$/.exec(k); return !!m && WORDS.has(m[1]) && inked(k) && inFont(m[1]); }),
-          comps: Object.keys(made.compounds && typeof made.compounds === "object" ? made.compounds : {}).filter((k) => { const m = /^([a-z]+)[&+\-]([a-z]+)$/.exec(k); return !!m && inFont(m[1]) && inFont(m[2]); }) };
+          comps: Object.keys(made.compounds && typeof made.compounds === "object" ? made.compounds : {}).filter((k) => { const m = /^([a-z]+)[&+\-]([a-z]+)$/.exec(k); return !!m && inFont(m[1]) && inFont(m[2]) && !cleared(k); }) };
       }
     } catch {}
     // name: the family name, the typographic one (16) before the plain one (1) before the full name (4), a Unicode
@@ -1432,8 +1433,10 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   }
   const ownVariant = (w, n) => { const f = FONTS.find((x) => x.own); return !!f && f.variant(w, n); };
   // An alternate nasin nanpa does not have (kulijo1, known from the font of your own) is not handed to it: it would
-  // draw the word and a digit.
-  const pastAlt = (seg) => [seg.t, seg.long ? seg.long.head : ""].some((t) => [...t.matchAll(/([a-z]+)([1-8])/g)].some(([, w, d]) => +d > (ALT[w] || 0)));
+  // draw the word and a digit. A cartouche goes to it as it always did: its words are run together there, so mute1
+  // in [janmute1] would be looked up as janmute, and what is typed in one is not asked of isKnown, so no variant of
+  // the font of your own came into one that way.
+  const pastAlt = (seg) => seg.t[0] !== "[" && [seg.t, seg.long ? seg.long.head : ""].some((t) => [...t.matchAll(/([a-z]+)([1-8])/g)].some(([, w, d]) => +d > (ALT[w] || 0)));
 
   function nameSounds(name) {
     const glyphs = [];
