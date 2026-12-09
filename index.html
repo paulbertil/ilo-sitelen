@@ -1021,8 +1021,11 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // Past the chart: a font with a glyph here numbers the words after ku its own way (nasin nanpa 5.0.0-beta.3 does),
   // so none of them is taken from it but the seven that were charted first, pake to su, the same in every numbering.
   const UNUSED = [0xF19BB, 0xF19FF], SAME = new Set(CHART_AFTER_KU.slice(0, 7));
-  // The words a font made in sitelen mi draws long (its LONG).
-  const MI_LONG = new Set("pi alasa anu awen kama ken kepeken lon nanpa open pini sona tawa wile".split(" "));
+  // The words a font made in sitelen mi draws long (its LONG). a and n came later, together with the la that holds
+  // the words before it, (tenpo ni) la: LATER. Nothing in a font's file says when it was made, but the reversed long
+  // glyph's two characters (U+F199A, U+F199B) came with them, so a font that has those draws all three long. One
+  // without them was made before, or has no la drawn: typed whole, a(kulijo jami) would show its brackets there.
+  const MI_LONG = new Set("pi a alasa anu awen kama ken kepeken lon n nanpa open pini sona tawa wile".split(" ")), LATER = new Set(["a", "n"]);
   // The note on a font is in this form. One in an older form was made with other code points (see renewOwn).
   const NOTE = 2;
   // What else is looked for in the font: the zero-width joiner, the middle dot, and UCSUR's cartouche ends, stacking and
@@ -1059,6 +1062,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     // and cuts nothing, on a canvas and in the page.
     const GAP = "\u00A0";
     const fwd = has.has(0xF1997) && has.has(0xF1998), rev = has.has(0xF199A) && has.has(0xF199B);
+    // Does a font made in sitelen mi draw this head long (see MI_LONG)?
+    const held = (h) => MI_LONG.has(h) && (rev || !LATER.has(h));
     const join = {};
     if (has.has(0x200D)) join["&"] = "\u200D";
     if (has.has(0xF1995)) join["-"] = "\u{F1995}";
@@ -1084,11 +1089,13 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       join,
       cart: has.has(0xF1990) && has.has(0xF1991) ? (ws) => (ws.some(needs) ? "[" + ws.join(GAP) + "]" : "\u{F1990}" + ws.map((w) => AT.get(w)).join("") + "\u{F1991}") : null,
       // Without the long glyph characters a long glyph is drawn as its words, without the line, as linja pona does.
-      lined: (L) => (L.rev ? rev : fwd),
-      // ws: the pieces as spelled; ts: as typed. With a piece in letters the long glyph is typed whole, pi(kulijo jami),
-      // if the font has every piece that way and the head is one sitelen mi draws long; or it is drawn as its words,
-      // whatever the head and the way it runs: letters between the long glyph's characters would be one run of letters.
-      long: (L, ws, ts) => (mi && ts.some(needs) ? (fwd && !L.rev && MI_LONG.has(L.head) && ts.every((t) => piece(t) != null) ? L.head + "(" + ts.join(GAP) + ")"
+      // So is one whose head a font made in sitelen mi does not draw long.
+      lined: (L) => (L.rev ? rev : fwd && (!mi || held(L.head))),
+      // ws: the pieces as spelled; ts: as typed. With a piece in letters the long glyph is typed whole, pi(kulijo jami)
+      // or (kulijo jami)la, with no space before la, where a canvas would cut the text. That is if the font has every
+      // piece that way and draws the head long; else it is drawn as its words, whatever the head and the way it runs:
+      // letters between the long glyph's characters would be one run of letters.
+      long: (L, ws, ts) => (mi && ts.some(needs) ? ((L.rev ? rev : fwd && held(L.head)) && ts.every((t) => piece(t) != null) ? (L.rev ? "(" + ts.join(GAP) + ")la" : L.head + "(" + ts.join(GAP) + ")")
           : L.rev ? apart(ws) + AT.get("la") : AT.get(L.head) + apart(ws))
         : L.rev ? (rev ? "\u{F199A}" + ws.join("") + "\u{F199B}" : apart(ws)) + AT.get("la")
         : AT.get(L.head) + (fwd ? "\u{F1997}" + ws.join("") + "\u{F1998}" : apart(ws))),
