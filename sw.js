@@ -2,9 +2,9 @@
 // The default sitelen pona font is embedded in index.html, so caching the shell is enough to start. The other fonts
 // in fonts/ (the .woff2 files, not the license texts beside them) are cached the first time the page asks for one,
 // in their own cache that outlives a new version.
-// Bump CACHE with every deploy. The changed file is what makes the browser install this worker again,
-// and the page shows its Update banner once the new worker is installed and waiting. A font file's name carries its
-// version, so a new font is a new file; bump FONTS only to clear the old files out.
+// Bump CACHE once per release, not per change: scripts/release.sh does it. The changed file is what makes the browser
+// install this worker again, and the page shows its Update banner once the new worker is installed and waiting.
+// A font file's name carries its version, so a new font is a new file; bump FONTS only to clear the old files out.
 const CACHE = "ilo-sitelen-v71";
 const FONTS = "ilo-sitelen-fonts-v1";
 const PAGE = new URL("./", self.location.href).href;

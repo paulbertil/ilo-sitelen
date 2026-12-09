@@ -41,9 +41,9 @@ A small installable web app (PWA). No build step, no backend: everything happens
 | `index.html` | The whole app: markup, styles, logic, and the embedded font |
 | `fonts/` | The two fonts that load on demand, as woff2, with their licenses. `linja-pona-4.9.woff2` is linja pona 4.9 converted as is; `sitelen-seli-kiwen-2.3.woff2` is the juniko build of sitelen seli kiwen 2.3, cut down to ASCII, the joiners and the sitelen pona code points. The version is in the file name, so a new font is a new file and no cache serves the old one |
 | `manifest.webmanifest` | PWA manifest (name, icons, standalone display) |
-| `sw.js` | Service worker that serves the app shell from cache and hands over to a new version when the user taps Update. Bump `CACHE` with every deploy. Font files go in their own cache, `FONTS`, kept across versions; a new font comes under a new file name, so bump `FONTS` only to clear old files out |
+| `sw.js` | Service worker that serves the app shell from cache and hands over to a new version when the user taps Update. `CACHE` is bumped once per release (see Releasing). Font files go in their own cache, `FONTS`, kept across versions; a new font comes under a new file name, so bump `FONTS` only to clear old files out |
 | `icons/` | App icons, rendered from the font's `ilo` glyph |
-| `scripts/` | `og.html` draws the link card image; `test-place.mjs` checks where a cheat sheet tap lands |
+| `scripts/` | `og.html` draws the link card image; `test-place.mjs` checks where a cheat sheet tap lands; `release.sh` releases what is on `main` |
 
 ## Run locally
 
@@ -60,6 +60,18 @@ The cheat sheet's landing rules (where a tapped word, glue mark or cartouche goe
 ```sh
 node scripts/test-place.mjs
 ```
+
+## Releasing
+
+Merged work gathers on `main` and reaches nobody; `main` has a preview address of its own for trying it. Users get the `release` branch, which is what Vercel serves at ilositelen.app. A release sends them everything on `main` as one update, with one Update banner:
+
+```sh
+scripts/release.sh
+```
+
+It lists what is waiting and offers the next step. The first run opens the pull request that bumps `CACHE` in `sw.js`; once that is merged, the second run moves `release` forward to `main`. A change should not bump `CACHE` itself.
+
+A fix that cannot wait for the rest goes straight to users: branch from `release`, bump `CACHE` there, and open the pull request against `release`. Afterwards merge `release` into `main` with a merge commit, not a squash, so that `release` stays behind `main`.
 
 ## Visit counts
 
