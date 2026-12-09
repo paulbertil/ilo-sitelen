@@ -37,6 +37,10 @@ html.onebox #mirror { display: none; }
    words cut the font's run, and the line around the name stops after the first glyph. A plaintext-only box forces
    preserved spaces on all it holds, so the drawing is first taken out of the editable text (it never was typed in). */
 .ed .rep::before { content: attr(data-g); content: attr(data-g) / ""; -webkit-user-modify: read-only; white-space: normal; font-family: var(--gf, "NasinNanpa"); font-size: calc(var(--gk, 1) * 1em); vertical-align: calc(var(--gd, 0em) * -1); }
+/* A drawing with ink past its row (--ro, onebox.js) takes a line that much taller on each side, so the rows around it
+   move off. (Room on one side only would take a strut, and a strut hung from the top of the row and one stood on its
+   bottom do not add up: the row grows only to the taller of the two.) */
+.ed .rep[style*="--ro"]::before { line-height: calc(var(--gs) * 1.45 + 2 * var(--ro)); }
 .ed .rep .src { display: inline-block; width: 0; height: 0; overflow: hidden; white-space: pre; }
 .ed .w { font-size: 1.15rem; }
 .ed .bad:not(.typing):not(.cur) { text-decoration: underline dashed var(--danger) 2px; text-underline-offset: 4px; }
