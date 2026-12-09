@@ -57,12 +57,18 @@ t("the words sitelen mi draws long", [...MI_LONG], said.long);
   t("all.otf: a variant makes no join", sent(f, "pana1-toki"), [null]);
   t("all.otf: a join of two words on the chart goes by code points, made or not", sent(f, "toki-pona toki+pona pake-toki pake+toki").map(cp), [cp(ch("toki") + "\u{F1995}" + ch("pona")), cp(ch("toki") + "\u{F1996}" + ch("pona")), cp(ch("pake") + "\u{F1995}" + ch("toki")), cp(ch("pake") + "\u{F1996}" + ch("toki"))]);
   t("all.otf: a join with a word without a code point is not taken, as in every font", [isKnown("kulijo+pona"), isKnown("pake-toki")], [false, true]);
-  t("all.otf: a long glyph with a word in letters is typed whole", sent(f, "pi(kulijo nimisin) pi(toki kulijo1) wile(toki-pona kulijo)"), ["pi(kulijo nimisin)", "pi(toki kulijo1)", "wile(toki-pona kulijo)"]);
+  t("all.otf: a long glyph with a word in letters is typed whole", sent(f, "pi(kulijo nimisin) pi(toki kulijo1) wile(toki-pona kulijo)"), ["pi(kulijo\u00A0nimisin)", "pi(toki\u00A0kulijo1)", "wile(toki-pona\u00A0kulijo)"]);
   t("all.otf: a long glyph of words on the chart goes by code points", sent(f, "pi(toki pona) pi(pake nimisin)").map(cp), [cp(ch("pi") + "\u{F1997}" + ch("toki") + ch("pona") + "\u{F1998}"), cp(ch("pi") + "\u{F1997}" + ch("pake") + ch("nimisin") + "\u{F1998}")]);
   t("all.otf: typed whole, a join in it must be made: else the words, kept apart", sent(f, "pi(kulijo toki+pona)").map(cp), [cp(ch("pi") + "kulijo" + ch("toki") + "\u{F1996}" + ch("pona"))]);
   t("all.otf: a long glyph the font draws as its words keeps letters apart", sent(f, "(kulijo jami) la").map(cp), [cp("kulijo,jami" + ch("la"))]);
+  t("all.otf: so does a long a or n, which sitelen mi does not draw long", sent(f, "a(kulijo jami) n(kulijo pana1) a(pona kulijo) a(toki pona)").map(cp), [cp(ch("a") + "kulijo,jami"), cp(ch("n") + "kulijo,pana1"), cp(ch("a") + ch("pona") + "kulijo"), cp(ch("a") + "\u{F1997}" + ch("toki") + ch("pona") + "\u{F1998}")]);
+  // The same font with the reversed long glyph's characters, which sitelen mi does not write yet.
+  const turned = ownFont({ ...meta, has: [...meta.has, 0xF199A, 0xF199B], v: "t" });
+  t("all.otf with U+F199A and U+F199B: letters are kept apart, code points go between the two", sent(turned, "(kulijo jami) la (toki pona) la").map(cp), [cp("kulijo,jami" + ch("la")), cp("\u{F199A}" + ch("toki") + ch("pona") + "\u{F199B}" + ch("la"))]);
   t("all.otf: a name goes by code points, with a word after ku too", sent(f, "[pake su] [toki pona]").map(cp), [cp("\u{F1990}" + ch("pake") + ch("su") + "\u{F1991}"), cp("\u{F1990}" + ch("toki") + ch("pona") + "\u{F1991}")]);
-  t("all.otf: a name with a word in letters is typed whole", sent(f, "[kulijo su]").map(cp), [cp("[kulijo su]")]);
+  t("all.otf: a name with a word in letters is typed whole", sent(f, "[kulijo su]").map(cp), [cp("[kulijo\u00A0su]")]);
+  // A space would cut the text in two on a canvas, where Chrome shapes word by word: a no-break space goes between.
+  t("all.otf: nothing typed whole holds a space", sent(f, "pi(kulijo nimisin jami) [kulijo su po] wile(kulijo)").filter((x) => / /.test(x)), []);
   // nasin nanpa is not handed a variant it does not have: it would draw the word and a digit.
   const seg = (s) => parseLine(s, false)[0];
   t("nasin nanpa: kulijo1 is past its alternates, pana1 and ni8 are not", [pastAlt(seg("kulijo1")), pastAlt(seg("pana1")), pastAlt(seg("ni8")), pastAlt(seg("wile1(pona)")), pastAlt(seg("pi(kulijo1)"))], [true, false, false, false, true]);

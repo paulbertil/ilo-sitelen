@@ -1053,6 +1053,11 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     // Words in letters side by side would read as one run of letters, and none would turn. Where nothing holds them
     // (a long glyph drawn as its words) a comma keeps them apart, which a font made in sitelen mi gives no width.
     const apart = (ws) => ws.reduce((out, w) => out + (/[a-z0-9]$/.test(out) && /^[a-z]/.test(w) ? "," : "") + w, "");
+    // Between the pieces of a long glyph or a name typed whole goes a no-break space, not a space: Chrome shapes the
+    // text of a canvas word by word, cut at each space, so the font's rules would not see past the first piece and
+    // the rest would stand outside the line, with the ) as a letter. A no-break space is drawn with the font's space
+    // and cuts nothing, on a canvas and in the page.
+    const GAP = "\u00A0";
     const fwd = has.has(0xF1997) && has.has(0xF1998), rev = has.has(0xF199A) && has.has(0xF199B);
     const join = {};
     if (has.has(0x200D)) join["&"] = "\u200D";
@@ -1077,12 +1082,14 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       // Undefined for one that goes by code points.
       typed: mi ? (core) => (needs(core) ? piece(core) : undefined) : null,
       join,
-      cart: has.has(0xF1990) && has.has(0xF1991) ? (ws) => (ws.some(typed) ? "[" + ws.join(" ") + "]" : "\u{F1990}" + ws.map((w) => AT.get(w)).join("") + "\u{F1991}") : null,
+      cart: has.has(0xF1990) && has.has(0xF1991) ? (ws) => (ws.some(typed) ? "[" + ws.join(GAP) + "]" : "\u{F1990}" + ws.map((w) => AT.get(w)).join("") + "\u{F1991}") : null,
       // Without the long glyph characters a long glyph is drawn as its words, without the line, as linja pona does.
       lined: (L) => (L.rev ? rev : fwd),
       // ws: the pieces as spelled; ts: as typed. With a piece in letters the long glyph is typed whole, pi(kulijo jami),
-      // if the font has every piece that way and the head is one sitelen mi draws long; or it is drawn as its words.
-      long: (L, ws, ts) => (mi && fwd && !L.rev && MI_LONG.has(L.head) && ts.some(needs) ? (ts.every((t) => piece(t) != null) ? L.head + "(" + ts.join(" ") + ")" : AT.get(L.head) + apart(ws))
+      // if the font has every piece that way and the head is one sitelen mi draws long; or it is drawn as its words,
+      // whatever the head and the way it runs: letters between the long glyph's characters would be one run of letters.
+      long: (L, ws, ts) => (mi && ts.some(needs) ? (fwd && !L.rev && MI_LONG.has(L.head) && ts.every((t) => piece(t) != null) ? L.head + "(" + ts.join(GAP) + ")"
+          : L.rev ? apart(ws) + AT.get("la") : AT.get(L.head) + apart(ws))
         : L.rev ? (rev ? "\u{F199A}" + ws.join("") + "\u{F199B}" : apart(ws)) + AT.get("la")
         : AT.get(L.head) + (fwd ? "\u{F1997}" + ws.join("") + "\u{F1998}" : apart(ws))),
       punct: (p) => p.replace(/,/g, "").replace(/\./g, dot).replace(/:/g, colon),
