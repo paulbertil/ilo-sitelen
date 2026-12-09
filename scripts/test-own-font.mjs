@@ -60,16 +60,23 @@ t("the words sitelen mi draws long", [...MI_LONG], said.long);
   t("all.otf: a join with a word without a code point is not taken, as in every font", [isKnown("kulijo+pona"), isKnown("pake-toki")], [false, true]);
   t("all.otf: a long glyph with a word in letters is typed whole", sent(f, "pi(kulijo nimisin) pi(toki kulijo1) wile(toki-pona kulijo)"), ["pi(kulijo\u00A0nimisin)", "pi(toki\u00A0kulijo1)", "wile(toki-pona\u00A0kulijo)"]);
   t("all.otf: a long glyph of words on the chart goes by code points", sent(f, "pi(toki pona) pi(pake nimisin)").map(cp), [cp(ch("pi") + "\u{F1997}" + ch("toki") + ch("pona") + "\u{F1998}"), cp(ch("pi") + "\u{F1997}" + ch("pake") + ch("nimisin") + "\u{F1998}")]);
-  t("all.otf: typed whole, a join in it must be made: else the words, kept apart", sent(f, "pi(kulijo toki+pona)").map(cp), [cp(ch("pi") + "kulijo" + ch("toki") + "\u{F1996}" + ch("pona"))]);
-  // Clear in sitelen mi keeps a compound under compounds with an empty drawing, and leaves it out of the font.
-  t("all.otf: a cleared compound is not made: typed whole, it falls back to its words too", sent(f, "pi(pona-toki kulijo)").map(cp), [cp(ch("pi") + ch("pona") + "\u{F1995}" + ch("toki") + "kulijo")]);
+  // A join the font has not got (never made, or cleared: Clear in sitelen mi keeps a compound under compounds with an
+  // empty drawing, and leaves it out of the font) would stop the long glyph's line at its sign, with the rest outside
+  // it. So in a long glyph it goes in as its words: the font is handed what it is for the same words with no join typed.
+  t("all.otf: typed whole, a join not made or cleared goes in as its words", sent(f, "pi(kulijo toki+pona) pi(pona-toki kulijo)"), ["pi(kulijo\u00A0toki\u00A0pona)", "pi(pona\u00A0toki\u00A0kulijo)"]);
+  t("all.otf: by code points too, and the long glyph keeps its characters", sent(f, "pi(toki+pona lili) (pona-toki lili) la").map(cp),
+    [cp(ch("pi") + "\u{F1997}" + ch("toki") + ch("pona") + ch("lili") + "\u{F1998}"), cp("\u{F199A}" + ch("pona") + ch("toki") + ch("lili") + "\u{F199B}" + ch("la"))]);
+  t("all.otf: with a join not made, the font is handed what the words alone are", sent(f, "pi(toki+pona lili) a(toki&pona) (toki+pona lili) la pi(toki-pona-lili) pi(lili pi(toki+pona)) pi(kulijo toki+pona) (kulijo toki+pona) la").map(cp),
+    sent(f, "pi(toki pona lili) a(toki pona) (toki pona lili) la pi(toki pona lili) pi(lili pi(toki pona)) pi(kulijo toki pona) (kulijo toki pona) la").map(cp));
+  t("all.otf: a join that was made stays in the long glyph, beside one that was not", sent(f, "pi(toki-pona lili) (lili pake-toki) la pi(toki-pona toki+pona)").map(cp),
+    [cp(ch("pi") + "\u{F1997}" + ch("toki") + "\u{F1995}" + ch("pona") + ch("lili") + "\u{F1998}"), cp("\u{F199A}" + ch("lili") + ch("pake") + "\u{F1995}" + ch("toki") + "\u{F199B}" + ch("la")), cp(ch("pi") + "\u{F1997}" + ch("toki") + "\u{F1995}" + ch("pona") + ch("toki") + ch("pona") + "\u{F1998}")]);
   // a and n are long like pi, and so is the la that holds what stands before it, in a font with the reversed long
   // glyph's characters.
   t("all.otf: it has the reversed long glyph's characters", [0xF199A, 0xF199B].map((c) => f.marks.includes(c)), [true, true]);
   t("all.otf: a long a or n with a word in letters is typed whole", sent(f, "a(kulijo jami) n(kulijo pana1) a(pona kulijo)"), ["a(kulijo jami)", "n(kulijo pana1)", "a(pona kulijo)"]);
   t("all.otf: so is a la that holds such a word, with no space before la", sent(f, "(kulijo jami) la (toki kulijo1)la (toki-pona kulijo) la"), ["(kulijo jami)la", "(toki kulijo1)la", "(toki-pona kulijo)la"]);
   t("all.otf: of words on the chart they go by code points", sent(f, "a(toki pona) (toki pona) la").map(cp), [cp(ch("a") + "\u{F1997}" + ch("toki") + ch("pona") + "\u{F1998}"), cp("\u{F199A}" + ch("toki") + ch("pona") + "\u{F199B}" + ch("la"))]);
-  t("all.otf: a join not made in a la typed whole: the words, kept apart", sent(f, "(kulijo toki+pona) la").map(cp), [cp("kulijo" + ch("toki") + "\u{F1996}" + ch("pona") + ch("la"))]);
+  t("all.otf: a join not made in a la typed whole goes in as its words", sent(f, "(kulijo toki+pona) la"), ["(kulijo\u00A0toki\u00A0pona)la"]);
   t("all.otf: the tap bubble's line: every head sitelen mi draws long, and la", [...MI_LONG].filter((h) => !f.lined({ head: h })).concat(f.lined({ head: "la", rev: true }) ? [] : ["la"]), []);
   // The same font without U+F199A and U+F199B, as one with no la drawn: a la typed whole would show its brackets, so
   // it is drawn as its words, letters kept apart. a, n and pi are long all the same.
@@ -107,6 +114,8 @@ t("the words sitelen mi draws long", [...MI_LONG], said.long);
   for (let i = 0, n = d.getUint16(4); i < n; i++) if (String.fromCharCode(...u.subarray(12 + i * 16, 16 + i * 16)) === "SLMI") u[12 + i * 16 + 3] = 88;
   const meta = await readFont(buf, "x.otf"), f = use(meta);
   t("all.otf without its table: 164 words by code point, 17 lacking", [meta.mi === undefined, meta.off, f.lacks.size, sent(f, "nimisin kulijo pana1").map((x) => x && cp(x))], [true, false, 17, [cp(ch("nimisin")), null, null]]);
+  // Nothing says which joins such a font has, so a long glyph is handed to it whole, whatever join it holds.
+  t("all.otf without its table: a long glyph keeps any join", sent(f, "pi(toki+pona lili)").map(cp), [cp(ch("pi") + "\u{F1997}" + ch("toki") + "\u{F1996}" + ch("pona") + ch("lili") + "\u{F1998}")]);
 }
 
 // 5. A note kept from before: only the words up to ku are taken from it, until the file is read again.
