@@ -2519,7 +2519,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // ---------- cheat sheet: every word the app draws, as a tappable glyph tile ----------
   // Groups, order and glosses are hand-curated, not derived from WORDS at run time: five function groups, ten themes,
   // Rare, Very rare (the words nasin nanpa 5 added, glossed after lipu Linku), then the app's own marks. A word with an everyday meaning repeats in a theme group with that sense; a word
-  // with a second glyph in nasin nanpa gets a dashed tile with the exact text to type. Meanings follow Sonja Lang's
+  // with a second glyph in nasin nanpa gets a dashed tile with the exact text to type, shown while nasin nanpa is the font (syncSheetAlts). Meanings follow Sonja Lang's
   // public-domain dictionary and her word data at tokipona.org (credit line in the sheet's foot and the README).
   const SHEET = [
     ["Particles", "fn", [["li", "before the verb"], ["e", "before the object"], ["la", "context, then"], ["pi", "of (groups words)"], ["o", "hey; please, do"], ["en", "and (joins subjects)"], ["anu", "or"], ["ala", "no, not"], ["seme", "what, which"], ["taso", "but; only"], ["a", "ah, oh; emphasis", [["a1", "two stems"], ["a2", "three stems"]]], ["kin", "also, too"], ["n", "hmm, um"], ["nanpa", "number; -th"]]],
@@ -2654,9 +2654,10 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     if (!f.url || !loaded.has(f.id)) return true;
     return parseLine(text, true).every((s) => !s.glyph || spell(s, f) != null);
   }
-  // The sheet shows every word in every font. A word the chosen font lacks, an alternate or a mark it has no glyph
-  // for, keeps its tile with an empty dotted slot for a glyph; a tap still adds it, and the image writes it as letters.
+  // The sheet shows every word in every font. A word the chosen font lacks, or a mark it has no glyph for, keeps its
+  // tile with an empty dotted slot for a glyph; a tap still adds it, and the image writes it as letters.
   function syncSheetGlyphs() {
+    syncSheetAlts();
     for (const g of sheetBody.querySelectorAll(".wt-g[data-g]")) {
       const t = g.parentNode, text = "m" in g.dataset ? markSample(g.dataset.g) : fits(g.dataset.g) ? g.dataset.g : null, no = text == null;
       t.classList.toggle("nofit", no);
@@ -2683,6 +2684,22 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     t.dataset.q = (word + " " + gloss).toLowerCase();
     return t;
   }
+  // A word's variants follow its tile, dashed, and are the chosen font's own: nasin nanpa's alternates, each with a
+  // word on how it is drawn (SHEET), or the ones drawn in a font made in sitelen mi, which says only that it has them.
+  // A font without variants gets no such tile. Made again when the font is another (a font of your own added again too).
+  const sheetWords = []; // { tile, word, alts }: each word tile, and its alternates in nasin nanpa
+  let altsOf = null;
+  function syncSheetAlts() {
+    const f = fontOf(state.font);
+    if (altsOf === f) return;
+    altsOf = f;
+    for (const t of sheetBody.querySelectorAll(".wt.alt")) t.remove();
+    for (const { tile, word, alts } of sheetWords) {
+      const list = !f.url ? alts : f.variant ? [1, 2, 3, 4, 5, 6, 7, 8].filter((n) => f.variant(word, n)).map((n) => [word + n, "variant in this font"]) : [];
+      tile.after(...list.map(([w, g]) => wordTile(w, g, true)));
+    }
+    filterSheet();
+  }
   function markTile(mark, gloss, sample, kind, fixed) {
     const g = glyphSpan(sample);
     if (!fixed) g.dataset.m = "";
@@ -2699,8 +2716,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     for (const [name, kind, words] of SHEET) {
       const grid = el("div", { class: "wg-grid" });
       for (const [w, g, alts] of words) {
-        grid.append(wordTile(w, g, false));
-        for (const [aw, ag] of alts || []) grid.append(wordTile(aw, ag, true));
+        const tile = wordTile(w, g, false);
+        grid.append(tile);
+        sheetWords.push({ tile, word: w, alts: alts || [] });
       }
       frag.append(el("section", { class: "wg " + kind }, el("h3", {}, name), grid));
     }
