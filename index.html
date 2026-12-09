@@ -1365,9 +1365,12 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // Each segment keeps where it came from in the text (from, to) and, for a name, the name as typed, for the glyph tap below.
   // A cartouche also keeps its words (parts), as typed between spaces or one per sound, for fonts that spell it their way.
   // Tokens: a cartouche, a long-glyph run (head word, optional space, parentheses), a reverse run ending in la, or a word.
+  // A la joined to the next word is that join's, not a reverse run's: (toki) la-toki is toki and the stacked la-toki, as
+  // a font made in sitelen mi draws it, where the compound comes first. With no space, (toki)la-toki, the bracket ends
+  // the word before it all the same.
   function parseLine(line, names, base = 0) {
     const segs = [];
-    const re = /\[[^\]]*\]?|[A-Za-z0-9&+\-]+\s*\([^)]*\)?|[({][^)}]*[)}]\s*la\b|[^\s\[]+/g;
+    const re = /\[[^\]]*\]?|[A-Za-z0-9&+\-]+\s*\([^)]*\)?|[({][^)}]*[)}]\s*la\b(?![&+\-])|[^\s\[)}]*[)}](?=la[&+\-])|[^\s\[]+/g;
     let m;
     while ((m = re.exec(line))) segs.push(...tokenSegs(m[0], base + m.index, names));
     return segs;
