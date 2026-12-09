@@ -1,0 +1,100 @@
+// A font of your own, and above all one made in sitelen mi: is every word asked for where the font has it?
+// Runs the app's own code (the blocks between // OWN-START and // OWN-END in index.html) on scripts/contract/, a copy
+// of what sitelen mi says of its fonts (its scripts/contract.js writes it): words.json, every word with its code point
+// or null, and a font made there. When sitelen mi changes a code point, its test fails until the folder is written
+// again, and this one fails until the copy here is new and the app agrees with it.
+// Usage: node scripts/test-own-font.mjs [path/to/index.html]
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const file = process.argv[2] || path.join(here, "..", "index.html");
+const blocks = [...fs.readFileSync(file, "utf8").matchAll(/\/\/ OWN-START([\s\S]*?)\/\/ OWN-END/g)].map((m) => m[1]);
+if (blocks.length !== 4) throw new Error("expected 4 OWN-START / OWN-END blocks in " + file + ", found " + blocks.length);
+// What the blocks take from the rest of the page: the name of nasin nanpa's family, and where a font's file is kept.
+const app = new Function(`"use strict"; const FONT = "NasinNanpa"; function ownData() {}\n${blocks.join("\n")}
+  return { WORDS, AT, AFTER_KU, MI_LONG, FONTS, NOTE, ownFont, readFont, ownStale, ownOlder, spell, parseLine, isKnown, pastAlt };`)();
+const { WORDS, AT, AFTER_KU, MI_LONG, FONTS, NOTE, ownFont, readFont, ownStale, ownOlder, spell, parseLine, isKnown, pastAlt } = app;
+
+const contract = (n) => fs.readFileSync(path.join(here, "contract", n));
+const bytes = (n) => { const b = contract(n); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+const said = JSON.parse(contract("words.json"));
+
+let fails = 0;
+function t(name, got, want) {
+  const a = JSON.stringify(got), b = JSON.stringify(want), ok = a === b;
+  if (!ok) fails++;
+  console.log((ok ? "ok  " : "FAIL") + " " + name + (ok ? "" : `\n     got   ${a}\n     want  ${b}`));
+}
+const cp = (s) => [...s].map((c) => (c.codePointAt(0) > 0x7F ? "U+" + c.codePointAt(0).toString(16).toUpperCase() : c)).join(" ");
+const ch = (w) => String.fromCodePoint(said.words[w]);
+// The app with this font as the font of your own, as after it was added.
+const use = (meta) => { const f = ownFont({ ...meta, v: "t" }); for (let i = FONTS.length; i--;) if (FONTS[i].own) FONTS.splice(i, 1); if (f) FONTS.push(f); return f; };
+// What the font is handed for a text, piece by piece; null for a piece shown as letters.
+const sent = (f, text) => parseLine(text, false).map((s) => (s.glyph ? spell(s, f) : null));
+
+// 1. The table: the app's words and code points are sitelen mi's, word for word.
+t("the words are sitelen mi's, in its order", [...WORDS], Object.keys(said.words));
+t("every code point is sitelen mi's", [...WORDS].map((w) => (AT.has(w) ? AT.get(w).codePointAt(0) : null)), Object.values(said.words));
+t("164 words have a code point, 17 have none", [AT.size, [...WORDS].filter((w) => !AT.has(w)).length], [164, 17]);
+t("44 words come after ku", [AFTER_KU.size, AFTER_KU.has("pake"), AFTER_KU.has("ku")], [44, true, false]);
+t("the words sitelen mi draws long", [...MI_LONG], said.long);
+
+// 2. A font made in sitelen mi with every word drawn, pana1 and kulijo1, and three compounds. A segment that needs
+// letters (a word without a code point, a variant) is in letters all through: the browser shapes letters and code points apart,
+// and a long glyph, a name or a compound of both would fall into its pieces.
+{
+  const meta = await readFont(bytes("all.otf"), "all.otf"), f = use(meta);
+  t("all.otf: read as made in sitelen mi, nothing past the chart", [meta.f, meta.off, meta.mi.words.length, [...meta.mi.vars].sort(), [...meta.mi.comps].sort()], [NOTE, false, 17, ["kulijo1", "pana1"], ["kulijo+pona", "pake-toki", "toki-pona"]]);
+  t("all.otf: no word is lacking", [...f.lacks], []);
+  t("all.otf: a word on the chart is its code point, after ku too", [...WORDS].filter((w) => AT.has(w) && f.word(w) !== ch(w)), []);
+  t("all.otf: a word without a code point is its letters", [...WORDS].filter((w) => !AT.has(w) && f.word(w) !== w), []);
+  t("all.otf: kulijo nimisin", sent(f, "kulijo nimisin").map(cp), [cp("kulijo"), cp(ch("nimisin"))]);
+  t("all.otf: a variant is typed, of a word up to ku too", sent(f, "pana1 kulijo1"), ["pana1", "kulijo1"]);
+  t("all.otf: the mark after a word in letters is the font's", sent(f, "kulijo. pana1:").map(cp), [cp("kulijo\u{F199C}"), cp("pana1\u{F199D}")]);
+  t("all.otf: kulijo1 is a word now, pana2 and toki1 are not", [isKnown("kulijo1"), isKnown("pana1"), isKnown("pana2"), isKnown("toki1")], [true, true, false, false]);
+  t("all.otf: a variant makes no join", sent(f, "pana1-toki"), [null]);
+  t("all.otf: a join of two words on the chart goes by code points, made or not", sent(f, "toki-pona toki+pona pake-toki pake+toki").map(cp), [cp(ch("toki") + "\u{F1995}" + ch("pona")), cp(ch("toki") + "\u{F1996}" + ch("pona")), cp(ch("pake") + "\u{F1995}" + ch("toki")), cp(ch("pake") + "\u{F1996}" + ch("toki"))]);
+  t("all.otf: a join with a word without a code point is not taken, as in every font", [isKnown("kulijo+pona"), isKnown("pake-toki")], [false, true]);
+  t("all.otf: a long glyph with a word in letters is typed whole", sent(f, "pi(kulijo nimisin) pi(toki kulijo1) wile(toki-pona kulijo)"), ["pi(kulijo nimisin)", "pi(toki kulijo1)", "wile(toki-pona kulijo)"]);
+  t("all.otf: a long glyph of words on the chart goes by code points", sent(f, "pi(toki pona) pi(pake nimisin)").map(cp), [cp(ch("pi") + "\u{F1997}" + ch("toki") + ch("pona") + "\u{F1998}"), cp(ch("pi") + "\u{F1997}" + ch("pake") + ch("nimisin") + "\u{F1998}")]);
+  t("all.otf: typed whole, a join in it must be made: else the words, kept apart", sent(f, "pi(kulijo toki+pona)").map(cp), [cp(ch("pi") + "kulijo" + ch("toki") + "\u{F1996}" + ch("pona"))]);
+  t("all.otf: a long glyph the font draws as its words keeps letters apart", sent(f, "(kulijo jami) la").map(cp), [cp("kulijo,jami" + ch("la"))]);
+  t("all.otf: a name goes by code points, with a word after ku too", sent(f, "[pake su] [toki pona]").map(cp), [cp("\u{F1990}" + ch("pake") + ch("su") + "\u{F1991}"), cp("\u{F1990}" + ch("toki") + ch("pona") + "\u{F1991}")]);
+  t("all.otf: a name with a word in letters is typed whole", sent(f, "[kulijo su]").map(cp), [cp("[kulijo su]")]);
+  // nasin nanpa is not handed a variant it does not have: it would draw the word and a digit.
+  const seg = (s) => parseLine(s, false)[0];
+  t("nasin nanpa: kulijo1 is past its alternates, pana1 and ni8 are not", [pastAlt(seg("kulijo1")), pastAlt(seg("pana1")), pastAlt(seg("ni8")), pastAlt(seg("wile1(pona)")), pastAlt(seg("pi(kulijo1)"))], [true, false, false, false, true]);
+  // The note kept of it gives the same font back.
+  const again = ownFont(JSON.parse(JSON.stringify(f.note)));
+  t("all.otf: the note kept of it reads back as the same font", [ownStale(f.note), [...again.lacks], sent(again, "kulijo1 pana1 nimisin pake-toki")], [false, [], sent(f, "kulijo1 pana1 nimisin pake-toki")]);
+}
+
+// 4. A font from elsewhere (no SLMI): by code point alone.
+{
+  const points = (list) => list.map((c) => (typeof c === "number" ? c : said.words[c]));
+  const chart = use({ f: NOTE, name: "x", has: points(["toki", "pake", "nimisin", "wa", "yupekosi"]), off: false });
+  t("another font, on the chart: words at their chart code points", sent(chart, "toki pake nimisin wa yupekosi").map(cp), ["toki", "pake", "nimisin", "wa", "yupekosi"].map((w) => cp(ch(w))));
+  t("another font, on the chart: no word without a code point, no variant", [sent(chart, "kulijo jami"), sent(chart, "pana1"), isKnown("toki1")], [[null, null], [null], false]);
+  // A glyph past the chart: the font numbers the words after ku its own way, as nasin nanpa 5.0.0-beta.3 does.
+  const own = use({ f: NOTE, name: "x", has: points(["toki", "pake", "su", "nimisin", "wa", "te", "yupekosi"]), off: true });
+  t("another font, past the chart: after ku only pake to su", sent(own, "toki pake su nimisin wa te yupekosi").map((x) => x && cp(x)), [cp(ch("toki")), cp(ch("pake")), cp(ch("su")), null, null, null, null]);
+  // The same from a file: all.otf with its SLMI table's tag spoiled is a font from elsewhere, on the chart.
+  const buf = bytes("all.otf"), d = new DataView(buf), u = new Uint8Array(buf);
+  for (let i = 0, n = d.getUint16(4); i < n; i++) if (String.fromCharCode(...u.subarray(12 + i * 16, 16 + i * 16)) === "SLMI") u[12 + i * 16 + 3] = 88;
+  const meta = await readFont(buf, "x.otf"), f = use(meta);
+  t("all.otf without its table: 164 words by code point, 17 lacking", [meta.mi === undefined, meta.off, f.lacks.size, sent(f, "nimisin kulijo pana1").map((x) => x && cp(x))], [true, false, 17, [cp(ch("nimisin")), null, null]]);
+}
+
+// 5. A note kept from before: only the words up to ku are taken from it, until the file is read again.
+{
+  const before = { name: "x", v: "t", has: [said.words.toki, said.words.pona, 0xF19AD, 0xF19B2, 0xF19BB, 0xF1990, 0xF1991, 0x200D] };
+  const f = ownFont(ownOlder(before));
+  t("an old note is stale, a new one is not", [ownStale(before), ownStale({ ...before, f: NOTE }), ownStale(null)], [true, false, false]);
+  t("an old note: the words up to ku and the marks", [[...WORDS].filter((w) => !f.lacks.has(w)), f.marks, !!f.cart], [["pona", "toki"], [0x200D, 0xF1990, 0xF1991], true]);
+}
+
+for (let i = FONTS.length; i--;) if (FONTS[i].own) FONTS.splice(i, 1);
+console.log(fails ? `\n${fails} failed` : "\nall ok");
+process.exit(fails ? 1 : 0);

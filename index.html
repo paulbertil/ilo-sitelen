@@ -893,6 +893,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 (() => {
   "use strict";
 
+  // The blocks between OWN-START and OWN-END are the parts scripts/test-own-font.mjs runs: the words, the fonts, a
+  // font of your own, spelling and parsing. They take nothing from the page but FONT and ownData.
+  // OWN-START
   // All words the font draws as glyphs (nasin nanpa 5.0.0-beta.3: pu, ku suli, and the newer words in NEWER below).
   const WORDS = new Set(("a akesi ala alasa ale anpa ante anu awen e en esun ijo ike ilo insa jaki jan jelo jo kala kalama kama kasi ken kepeken kili kiwen ko kon kule kulupu kute la lape laso lawa len lete li lili linja lipu loje lon luka lukin lupa ma mama mani meli mi mije moku moli monsi mu mun musi mute nanpa nasa nasin nena ni nimi noka o olin ona open pakala pali palisa pan pana pi pilin pimeja pini pipi poka poki pona pu sama seli selo seme sewi sijelo sike sin sina sinpin sitelen sona soweli suli suno supa suwi tan taso tawa telo tenpo toki tomo tu unpa uta utala walo wan waso wawa weka wile namako kin oko kipisi leko monsuta tonsi jasima kijetesantakalu soko meso epiku kokosila lanpan n misikeke ku pake apeja majuna powe linluwi su te to kiki wa").split(" "));
   // Words that arrived with nasin nanpa 5. The font has no joined forms for them, so toki&isipin is not a glyph.
@@ -902,6 +905,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // eight hand-drawn variants, and seventeen words have a single second glyph. Anything else is not a word.
   const ALT = { a: 4, ni: 8, jaki: 8, ko: 8 };
   for (const w of "akesi kala meli mije mu mute olin pana sewi tenpo uta wile namako lanpan misikeke linluwi".split(" ")) ALT[w] = 1;
+  // OWN-END
   // The suffixes above are the app's own notation and stay as they were under nasin nanpa 4. nasin nanpa 5 numbers its
   // alternates differently (the second glyph of a word is word2, the stems of a start at a2, an arrow on ni is typed
   // as the arrow), and no longer draws ?! as one glyph. toFont() turns what the app holds into what the font expects,
@@ -955,6 +959,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // only the UCSUR code points. No font stands in for another: a segment the chosen font cannot draw, a word it lacks,
   // an alternate glyph like mute1 or a join it has no form of, is shown as the typed letters, like a word that is not
   // toki pona.
+  // OWN-START
   // UCSUR: WORDS starts in code point order, pu and ku suli from U+F1900 up to ku; the words after ku sit apart.
   // te, to and wa are the 2026 chart's code points. nasin nanpa keeps its older ones (U+F199E, U+F199F, U+F19C0), but
   // it is driven by ligatures, never by these; seli kiwen has U+F199E as a combining tally mark and no U+F199F or U+F19C0.
@@ -993,30 +998,61 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const fontOf = (id) => FONTS.find((f) => f.id === id) || FONTS[0];
 
   // ---------- your own font ----------
-  // A font file added in Settings is a fourth font, kept on this device and sent nowhere. It is driven by code points
-  // alone, since nothing says how a font unknown to the app wants its words typed: a word is drawn when the font has
-  // a glyph at the word's code point, and a cartouche, a join or a long glyph when it has the UCSUR character that
-  // makes one. The rest is shown as letters, as with every font.
-  // The words nasin nanpa 5 added have no charted code point. They are looked for where sitelen mi, the sibling app
-  // that makes such fonts, puts them (its font.js): nasin nanpa 5's own, but for ojuta, oke and pakola, which nasin
-  // nanpa has at te, to and wa's charted points, and eliki, which it gives none.
+  // A font file added in Settings is a fourth font, kept on this device and sent nowhere. It is driven by code points,
+  // since nothing says how a font unknown to the app wants its words typed: a word is drawn when the font has a glyph
+  // at the word's code point, and a cartouche, a join or a long glyph when it has the UCSUR character that makes one.
+  // The rest is shown as letters, as with every font.
+  // The code points are the UCSUR chart's, as updated on 2026-01-17: after ku it has 27 words, from U+F19A0 (pake) to
+  // U+F19BA (yupekosi), and marks the rest of the block, up to U+F19FF, "shall not be used". The other 17 words here
+  // have no code point. This is sitelen mi's table too (the sibling app that makes such fonts): scripts/contract/ is
+  // a copy of what it says, and scripts/test-own-font.mjs fails when the two differ.
+  // A font made in sitelen mi says so in a table of its own (SLMI), and says there what is drawn in it. From such a
+  // font the 17 words without a code point are drawn too: they are typed in letters, which a font made there turns
+  // into the word's glyph. It is also the one font whose variants are known, typed as here: pana1.
+  // Letters and code points do not go into one glyph together: a browser shapes the two apart (they are of two
+  // scripts), so the font's rules do not see from one to the other, and a long glyph or a name of both falls into
+  // its pieces. So a segment that needs letters is typed in letters all through, in sitelen mi's own notation, which
+  // is the app's: pi(kulijo nimisin), [pake su], pake-toki. One that does not goes by code points, as in any font.
   const OWN = "own", OWN_MAX = 10 * 1024 * 1024;
-  const NEWER_AT = { isipin: 0xF19A7, taki: 0xF19C1, unu: 0xF19C2, po: 0xF19BB, san: 0xF19BD, nja: 0xF19B3, oke: 0xF19F1, penpo: 0xF19B9, puwa: 0xF19BC,
-    wekama: 0xF19C6, konwe: 0xF19AC, kulijo: 0xF19AD, melome: 0xF19AE, mijomi: 0xF19AF, misa: 0xF19B0, jami: 0xF19A8, jonke: 0xF19A9,
-    kamalawala: 0xF19AA, kapesi: 0xF19AB, eliki: 0xF19F3, mulapisu: 0xF19B1, nimisin: 0xF19B2, ojuta: 0xF19F0, omekapo: 0xF19B6, pakola: 0xF19F2,
-    peto: 0xF19CB, pika: 0xF19BA, soto: 0xF19BE, sutopatikuna: 0xF19C0, teje: 0xF19BF, usawi: 0xF19C3, wasoweli: 0xF19C5, wuwojiti: 0xF19C7, yupekosi: 0xF19C8 };
-  const AT = new Map([...WORDS].map((w) => [w, UCSUR.get(w) || String.fromCodePoint(NEWER_AT[w] || 0)]));
-  if (new Set(AT.values()).size !== WORDS.size || AT.get("yupekosi") !== "\u{F19C8}") throw new Error("two words share a code point");
+  const CHART_AFTER_KU = "pake apeja majuna powe linluwi kiki su isipin kamalawala kapesi melome mijomi misa nimisin nja oke omekapo puwa san taki te to unu usawi wa wuwojiti yupekosi".split(" ");
+  const AFTER_KU = new Set([...WORDS].slice(137)); // 44: the ten in UCSUR_AFTER_KU and NEWER
+  const AT = new Map([...[...WORDS].slice(0, 137).map((w) => [w, UCSUR.get(w)]), ...CHART_AFTER_KU.map((w, i) => [w, String.fromCodePoint(0xF19A0 + i)])]);
+  if (AT.size !== 164 || new Set(AT.values()).size !== 164 || AT.get("yupekosi") !== "\u{F19BA}" || [...UCSUR].some(([w, ch]) => AT.get(w) !== ch) || CHART_AFTER_KU.some((w) => !AFTER_KU.has(w))) throw new Error("the code points are not the chart's");
+  // Past the chart: a font with a glyph here numbers the words after ku its own way (nasin nanpa 5.0.0-beta.3 does),
+  // so none of them is taken from it but the seven that were charted first, pake to su, the same in every numbering.
+  const UNUSED = [0xF19BB, 0xF19FF], SAME = new Set(CHART_AFTER_KU.slice(0, 7));
+  // The words a font made in sitelen mi draws long (its LONG).
+  const MI_LONG = new Set("pi alasa anu awen kama ken kepeken lon nanpa open pini sona tawa wile".split(" "));
+  // The note on a font is in this form. One in an older form was made with other code points (see renewOwn).
+  const NOTE = 2;
   // What else is looked for in the font: the zero-width joiner, the middle dot, and UCSUR's cartouche ends, stacking and
   // scaling joiners, long glyph ends (forward and reversed), middle dot and colon.
   const OWN_MARKS = [0x200D, 0xB7, 0xF1990, 0xF1991, 0xF1995, 0xF1996, 0xF1997, 0xF1998, 0xF199A, 0xF199B, 0xF199C, 0xF199D];
-  // The font as the app drives it, from what was read out of its file: { name, v, has: [code points] }. v names this
-  // adding of it: a font added again is a new family, so nothing measured or drawn for the old one is taken for it.
-  // Null when that is not a font the app can use (no word in it, or a stored note that does not read as one).
+  // The font as the app drives it, from what was read out of its file: { f, name, v, has: [code points], off, mi }.
+  // v names this adding of it: a font added again is a new family, so nothing measured or drawn for the old one is
+  // taken for it. off: it has a glyph past the chart. mi: { words, vars, comps }, the words without a code point, the variants
+  // and the compounds a font made in sitelen mi has. Null when that is not a font the app can use (no word in it, or
+  // a stored note that does not read as one).
   function ownFont(meta) {
     if (!meta || typeof meta.name !== "string" || typeof meta.v !== "string" || !/^[a-z0-9]+$/.test(meta.v) || !Array.isArray(meta.has)) return null;
-    const has = new Set(meta.has), words = [...WORDS].filter((w) => has.has(AT.get(w).codePointAt(0)));
+    const has = new Set(meta.has), list = (x) => new Set(Array.isArray(x) ? x.filter((k) => typeof k === "string") : []);
+    const mi = meta.mi && typeof meta.mi === "object" ? { words: list(meta.mi.words), vars: list(meta.mi.vars), comps: list(meta.mi.comps) } : null;
+    const typed = (w) => !!mi && WORDS.has(w) && !AT.has(w); // in letters: a word without a code point
+    const draws = (w) => (typed(w) ? mi.words.has(w) : AT.has(w) && has.has(AT.get(w).codePointAt(0)) && !(meta.off && AFTER_KU.has(w) && !SAME.has(w)));
+    const words = [...WORDS].filter(draws);
     if (!words.length) return null;
+    const word = (w) => (typed(w) ? w : AT.get(w));
+    // In letters: does this piece (a word, pana1, toki-pona) need them, and what is typed for it. Null when the font
+    // has not got it: a variant or a compound is there only when it was made, and a compound not made would show its
+    // sign between the two words.
+    const needs = (core) => core.split(/[&+\-]/).some((b) => typed(b) || /[1-8]$/.test(b));
+    const piece = (core) => {
+      const bits = core.split(/[&+\-]/), m = /^([a-z]+)([1-8])$/.exec(core);
+      return (bits.length > 1 ? bits.every(draws) && mi.comps.has(core) : draws(core) || (!!m && draws(m[1]) && mi.vars.has(core))) ? core : null;
+    };
+    // Words in letters side by side would read as one run of letters, and none would turn. Where nothing holds them
+    // (a long glyph drawn as its words) a comma keeps them apart, which a font made in sitelen mi gives no width.
+    const apart = (ws) => ws.reduce((out, w) => out + (/[a-z0-9]$/.test(out) && /^[a-z]/.test(w) ? "," : "") + w, "");
     const fwd = has.has(0xF1997) && has.has(0xF1998), rev = has.has(0xF199A) && has.has(0xF199B);
     const join = {};
     if (has.has(0x200D)) join["&"] = "\u200D";
@@ -1026,23 +1062,38 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     return {
       id: OWN, own: true, name: meta.name.slice(0, 40) || "Your font", family: "OwnFont" + meta.v, v: meta.v, count: words.length,
       marks: OWN_MARKS.filter((cp) => has.has(cp)),
+      // What is kept of it between visits: what was read, as it was read.
+      note: { f: NOTE, name: meta.name, v: meta.v, has: [...has], off: !!meta.off, ...(mi ? { mi: { words: [...mi.words], vars: [...mi.vars], comps: [...mi.comps] } } : {}) },
       url: OWN, // not fetched: only "this is not nasin nanpa", as for the fonts in fonts/. loadFont() takes the bytes from data()
       data: ownData,
       lacks: new Set([...WORDS].filter((w) => !words.includes(w))),
       // Each font fills its em its own way, and one drawn by hand does so glyph by glyph: it is fitted on its first
       // forty words, not on toki alone (measureFit), which it may not even have.
       sample: words.slice(0, 40),
-      word: (w) => AT.get(w),
+      word,
+      // Has it this variant (pana1)? Only a font made in sitelen mi says which it has.
+      variant: (w, n) => !!mi && piece(w + n) != null,
+      // A piece that needs letters, as typed for a font made in sitelen mi, or null when the font has not got it.
+      // Undefined for one that goes by code points.
+      typed: mi ? (core) => (needs(core) ? piece(core) : undefined) : null,
       join,
-      cart: has.has(0xF1990) && has.has(0xF1991) ? (ws) => "\u{F1990}" + ws.map((w) => AT.get(w)).join("") + "\u{F1991}" : null,
+      cart: has.has(0xF1990) && has.has(0xF1991) ? (ws) => (ws.some(typed) ? "[" + ws.join(" ") + "]" : "\u{F1990}" + ws.map((w) => AT.get(w)).join("") + "\u{F1991}") : null,
       // Without the long glyph characters a long glyph is drawn as its words, without the line, as linja pona does.
       lined: (L) => (L.rev ? rev : fwd),
-      long: (L, ws) => (L.rev ? (rev ? "\u{F199A}" + ws.join("") + "\u{F199B}" : ws.join("")) + AT.get("la")
-        : AT.get(L.head) + (fwd ? "\u{F1997}" + ws.join("") + "\u{F1998}" : ws.join(""))),
+      // ws: the pieces as spelled; ts: as typed. With a piece in letters the long glyph is typed whole, pi(kulijo jami),
+      // if the font has every piece that way and the head is one sitelen mi draws long; or it is drawn as its words.
+      long: (L, ws, ts) => (mi && fwd && !L.rev && MI_LONG.has(L.head) && ts.some(needs) ? (ts.every((t) => piece(t) != null) ? L.head + "(" + ts.join(" ") + ")" : AT.get(L.head) + apart(ws))
+        : L.rev ? (rev ? "\u{F199A}" + ws.join("") + "\u{F199B}" : apart(ws)) + AT.get("la")
+        : AT.get(L.head) + (fwd ? "\u{F1997}" + ws.join("") + "\u{F1998}" : apart(ws))),
       punct: (p) => p.replace(/,/g, "").replace(/\./g, dot).replace(/:/g, colon),
     };
   }
-  // The two tables of a font file that say what it is and what it draws: name and cmap. Reads OpenType and TrueType
+  // A note from before the code points were the chart's (no f, or an older one): its words after ku were looked for
+  // at other code points, so only the 137 up to ku are taken from it, until the file is read again (renewOwn).
+  const ownStale = (meta) => !!meta && meta.f !== NOTE;
+  const ownOlder = (meta) => ({ ...meta, f: NOTE, off: false, mi: undefined, has: Array.isArray(meta.has) ? meta.has.filter((cp) => cp < 0xF19A0 || OWN_MARKS.includes(cp)) : meta.has });
+  // The tables of a font file that say what it is and what it draws: name and cmap, and SLMI, which a font made in
+  // sitelen mi carries (JSON: app "sitelen mi", and under glyphs every drawing by its word). Reads OpenType and TrueType
   // (.otf, .ttf, the first font of a collection) and WOFF, whose tables are deflated one by one. WOFF2 is packed in a
   // way a page cannot unpack, so it is turned away by name ("woff2"); anything else that does not read throws too.
   async function readFont(buf, fileName) {
@@ -1054,7 +1105,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     if (sig === "wOFF") {
       for (let i = 0, n = d.getUint16(12); i < n; i++) {
         const o = 44 + i * 20, t = tag(o);
-        if (t !== "cmap" && t !== "name") continue;
+        if (t !== "cmap" && t !== "name" && t !== "SLMI") continue;
         const off = d.getUint32(o + 4), comp = d.getUint32(o + 8), orig = d.getUint32(o + 12);
         if (off + comp > buf.byteLength || orig > OWN_MAX) throw new Error("font");
         const raw = buf.slice(off, off + comp);
@@ -1063,7 +1114,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     } else if (sig === "OTTO" || sig === "true" || sig === "\0\x01\0\0") {
       for (let i = 0, n = d.getUint16(base + 4); i < n; i++) {
         const o = base + 12 + i * 16, t = tag(o);
-        if (t === "cmap" || t === "name") tables[t] = new DataView(buf, d.getUint32(o + 8), d.getUint32(o + 12));
+        if (t === "cmap" || t === "name" || t === "SLMI") tables[t] = new DataView(buf, d.getUint32(o + 8), d.getUint32(o + 12));
       }
     } else throw new Error("font");
     if (!tables.cmap) throw new Error("font");
@@ -1083,7 +1134,22 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
         }
       }
     }
-    const has = [...[...AT.values()].map((ch) => ch.codePointAt(0)), ...OWN_MARKS].filter((cp) => runs.some(([a, b]) => cp >= a && cp <= b));
+    const there = (cp) => runs.some(([a, b]) => cp >= a && cp <= b);
+    const has = [...[...AT.values()].map((ch) => ch.codePointAt(0)), ...OWN_MARKS].filter(there);
+    const off = runs.some(([a, b]) => a <= UNUSED[1] && b >= UNUSED[0]);
+    // SLMI: a word is in the font when it has strokes there, a variant when it has strokes and its word is in the
+    // font, a compound (under compounds, as toki-pona) when both its words are (as sitelen mi's buildFont leaves the
+    // others out). A table that does not read is no table.
+    let mi;
+    try {
+      const made = tables.SLMI && JSON.parse(new TextDecoder().decode(new Uint8Array(tables.SLMI.buffer, tables.SLMI.byteOffset, tables.SLMI.byteLength)).replace(/\0+$/, ""));
+      if (made && made.app === "sitelen mi" && made.glyphs && typeof made.glyphs === "object") {
+        const inked = (k) => Array.isArray(made.glyphs[k]) && made.glyphs[k].length > 0;
+        const words = [...WORDS].filter((w) => !AT.has(w) && inked(w)), inFont = (w) => (AT.has(w) ? has.includes(AT.get(w).codePointAt(0)) : words.includes(w));
+        mi = { words, vars: Object.keys(made.glyphs).filter((k) => { const m = /^([a-z]+)([1-8])$/.exec(k); return !!m && WORDS.has(m[1]) && inked(k) && inFont(m[1]); }),
+          comps: Object.keys(made.compounds && typeof made.compounds === "object" ? made.compounds : {}).filter((k) => { const m = /^([a-z]+)[&+\-]([a-z]+)$/.exec(k); return !!m && inFont(m[1]) && inFont(m[2]); }) };
+      }
+    } catch {}
     // name: the family name, the typographic one (16) before the plain one (1) before the full name (4), a Unicode
     // record before a Mac Roman one. A font without a readable name goes by its file's.
     let name = "";
@@ -1099,8 +1165,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       }
     } catch {}
     name = name || String(fileName || "").replace(/\.[a-z0-9]+$/i, "").replace(/\s+/g, " ").trim();
-    return { name: name.slice(0, 40), has };
+    return { f: NOTE, name: name.slice(0, 40), has, off, ...(mi ? { mi } : {}) };
   }
+  // OWN-END
   // The file is kept in IndexedDB (localStorage holds text, and little of it), under one key; the note on what it
   // draws is in localStorage, so the font is in the list from the first line the page runs, before the file is read.
   const ownDb = (mode, fn) => new Promise((resolve, reject) => {
@@ -1122,6 +1189,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       .then((kept) => { if (!kept || kept.v !== v) throw new Error("gone"); return kept.buf; });
   }
 
+  // OWN-START
   // Words run together, as a cartouche holds them: "mamaala" is mama, ala. Longest word first, backing off when the
   // rest will not split. Each start is tried once, so a text that will not split (one typed halfway) stays quick.
   // Only words that pass can() count, so a font without misa still reads "misama" as mi, sama.
@@ -1150,7 +1218,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       if (!inner.length || inner.some((s) => !s.glyph)) return null;
       const ws = inner.map((s) => spell(s, f));
       if (ws.some((w) => w == null) || !can(seg.long.rev ? "la" : seg.long.head)) return null;
-      return f.long(seg.long, ws);
+      return f.long(seg.long, ws, inner.map((s) => s.t));
     }
     if (seg.t[0] === "[") {
       const end = seg.t.indexOf("]"), inner = seg.t.slice(1, end);
@@ -1162,6 +1230,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const p = (seg.t.match(TRAIL) || [""])[0], core = seg.t.slice(0, seg.t.length - p.length);
     if (!core) return f.punct(p);
     if (f.nojoin && f.nojoin.test(core)) return null;
+    // A font of your own made in sitelen mi: a word without a code point, a variant (mute1) or a join with either is typed.
+    const typed = f.typed ? f.typed(core) : undefined;
+    if (typed !== undefined) return typed == null ? null : typed + f.punct(p);
     const bits = core.split(/([&+\-])/);
     let out = "";
     for (let i = 0; i < bits.length; i++) {
@@ -1171,6 +1242,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     }
     return out + f.punct(p);
   }
+  // OWN-END
 
   // Each font fills its em differently, so each is scaled to nasin nanpa's toki glyph and shifted to center the same
   // way: the Size setting means the same in every font. Measured once the font has loaded.
@@ -1273,7 +1345,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   const lettersOf = (seg) => (seg.long ? (seg.long.rev ? "(" + seg.long.words + ") la" : seg.long.head + "(" + seg.long.words + ")")
     : seg.t[0] === "[" ? cartLetters(seg) + seg.t.slice(seg.t.indexOf("]") + 1) : seg.t);
   function runFor(seg, size, id) {
-    const f = fontOf(id), text = !seg.glyph ? null : !f.url ? nasinText(seg) : loaded.has(f.id) ? spell(seg, f) : null;
+    const f = fontOf(id), text = !seg.glyph ? null : !f.url ? (pastAlt(seg) ? null : nasinText(seg)) : loaded.has(f.id) ? spell(seg, f) : null;
     if (text == null) return { text: lettersOf(seg), font: `600 ${Math.round(size * 0.42)}px ${SANS}`, dy: 0, letters: seg.glyph };
     if (!f.url) return { text, font: `${size}px ${FONT}`, dy: 0, line: 0, box: 0, family: FONT, k: 1 };
     const { k, dy, line, box } = fit[f.id]; // dy shifts it on the canvas; line and box in the page (measureFit)
@@ -1319,7 +1391,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   try { back = Object.keys(localStorage).some((k) => k.startsWith("ilo-sitelen:") && k !== "ilo-sitelen:out-box"); } catch {}
 
   // A font of the user's own, added on an earlier visit, joins the list before the stored pick is looked up in it.
-  { let meta = null; try { meta = JSON.parse(store.get("own-font", "null")); } catch {} const f = ownFont(meta); if (f) FONTS.push(f); }
+  // A note in an older form gives the words up to ku for now, and the file is read again once the page is up.
+  let ownOld = false;
+  { let meta = null; try { meta = JSON.parse(store.get("own-font", "null")); } catch {} ownOld = ownStale(meta); const f = ownFont(ownOld ? ownOlder(meta) : meta); if (f) FONTS.push(f); }
 
   const state = {
     size: store.get("size", "s"),
@@ -1335,6 +1409,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   if (savedText !== null) textEl.value = savedText;
 
   // ---------- text → segments ----------
+  // OWN-START
   const TRAIL = /[.,!?:;"')\]]+$/;
   const LEAD = /^["'(]+/;
 
@@ -1343,9 +1418,15 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const parts = core.toLowerCase().split(/[&+\-]/);
     return parts.length > 0 && (parts.length === 1 || !parts.some((p) => NEWER.has(p.replace(/\d$/, "")))) && parts.every((p) => {
       const m = /^([a-z]+)([1-8])?$/.exec(p);
-      return !!m && WORDS.has(m[1]) && (!m[2] || +m[2] <= (ALT[m[1]] || 0));
+      // A number is nasin nanpa's alternate, or a variant in the font of your own. Each font then draws the ones it
+      // has (runFor), and shows another as letters.
+      return !!m && WORDS.has(m[1]) && (!m[2] || +m[2] <= (ALT[m[1]] || 0) || ownVariant(m[1], +m[2]));
     });
   }
+  const ownVariant = (w, n) => { const f = FONTS.find((x) => x.own); return !!f && f.variant(w, n); };
+  // An alternate nasin nanpa does not have (kulijo1, known from the font of your own) is not handed to it: it would
+  // draw the word and a digit.
+  const pastAlt = (seg) => [seg.t, seg.long ? seg.long.head : ""].some((t) => [...t.matchAll(/([a-z]+)([1-8])/g)].some(([, w, d]) => +d > (ALT[w] || 0)));
 
   function nameSounds(name) {
     const glyphs = [];
@@ -1406,6 +1487,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     if (isKnown(core)) return [at({ t: core.toLowerCase() + punct, glyph: true })];
     return [at({ t: core + punct, glyph: false })];
   }
+  // OWN-END
 
   // One sentence per line, like handwritten sitelen pona. A line with no sentence end stays as it is.
   const SENTENCE_END = /[.!?]$/;
@@ -1768,12 +1850,28 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     };
     ownDb("readwrite", (s) => s.put(ownBytes, "own-font")).then(() => {
       if (!FONTS.includes(f)) return;
-      const note = JSON.stringify({ name: f.name, v, has: [...WORDS].filter((w) => !f.lacks.has(w)).map((w) => AT.get(w).codePointAt(0)).concat(f.marks) });
+      const note = JSON.stringify(f.note);
       store.set("own-font", note);
       if (store.get("own-font", null) !== note) unkept();
     }, unkept);
     syncOwn(); setFont(OWN); loadFont(OWN); render(); renderShelf();
     fontGroup.querySelector(`[data-v="${OWN}"]`).focus();
+  }
+  // The font was added when its words after ku were looked for at other code points: its file, still kept, is read
+  // again, once, and the font is from then on what the file says. It keeps its name and its v, so what is loaded and
+  // measured for it stays. A file that is gone or does not read leaves the font with its words up to ku.
+  async function renewOwn() {
+    const old = fontOf(OWN);
+    if (!ownOld || !old.own) return;
+    ownOld = false;
+    try {
+      const buf = await old.data(), f = ownFont({ ...(await readFont(buf, old.name)), name: old.name, v: old.v });
+      if (!f || fontOf(OWN) !== old) return;
+      FONTS[FONTS.indexOf(old)] = f;
+      store.set("own-font", JSON.stringify(f.note));
+      thumbs.clear();
+      syncOwn(); render(); renderShelf();
+    } catch {}
   }
   // The bin asks first: the file is not kept anywhere else, so a font removed by a slip would have to be found again.
   // A browser without modal dialogs removes it at once.
@@ -1960,7 +2058,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   syncTheme();
 
   syncSize(); syncStyle(); syncOwn();
-  function boot() { if (fontsReady) return; fontsReady = true; render(); renderShelf(); }
+  function boot() { if (fontsReady) return; fontsReady = true; render(); renderShelf(); renewOwn(); }
   // The first paint waits for nasin nanpa, which the page itself needs. The chosen font gets a moment to arrive before
   // the rest shows; past that, the shelf, the box's marks and the notice go ahead while render() keeps waiting for it.
   document.fonts.load(`64px ${FONT}`, "toki").catch(() => {})
