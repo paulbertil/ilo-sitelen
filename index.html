@@ -2675,18 +2675,19 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const alt = text.replace(/[a-z]+/g, (w, i) => (text[i + w.length] === "(" ? head : has[n++ % has.length]) || w);
     return alt !== text && fits(alt) ? alt : null;
   }
-  function wordTile(word, gloss, alt) {
+  function wordTile(word, gloss, alt, more) {
     const t = el("button", { class: "wt" + (alt ? " alt" : ""), type: "button", "data-t": word + ": " + gloss, onclick: () => tap(t, word, "word") },
       glyphSpan(word));
     const w = el("span", { class: "wt-w" });
     if (alt) w.append(word.slice(0, -1), el("b", {}, word.slice(-1))); else w.textContent = word;
     t.append(w, el("span", { class: "wt-m" }, gloss));
-    t.dataset.q = (word + " " + gloss).toLowerCase();
+    t.dataset.q = [word, gloss, more].filter(Boolean).join(" ").toLowerCase(); // more: found by it, not shown
     return t;
   }
-  // A word's variants follow its tile, dashed, and are the chosen font's own: nasin nanpa's alternates, each with a
-  // word on how it is drawn (SHEET), or the ones drawn in a font made in sitelen mi, which says only that it has them.
-  // A font without variants gets no such tile. Made again when the font is another (a font of your own added again too).
+  // A word's variants follow its tile, dashed, and are the chosen font's own: nasin nanpa's alternates (SHEET), or the
+  // ones drawn in a font made in sitelen mi. Each says whose variant it is, the same in every font; SHEET's word on how
+  // nasin nanpa draws one is for the bubble (MEANING) and the search. A font without variants gets no such tile.
+  // Made again when the font is another (a font of your own added again too).
   const sheetWords = []; // { tile, word, alts }: each word tile, and its alternates in nasin nanpa
   let altsOf = null;
   function syncSheetAlts() {
@@ -2695,8 +2696,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     altsOf = f;
     for (const t of sheetBody.querySelectorAll(".wt.alt")) t.remove();
     for (const { tile, word, alts } of sheetWords) {
-      const list = !f.url ? alts : f.variant ? [1, 2, 3, 4, 5, 6, 7, 8].filter((n) => f.variant(word, n)).map((n) => [word + n, "variant in this font"]) : [];
-      tile.after(...list.map(([w, g]) => wordTile(w, g, true)));
+      const list = !f.url ? alts : f.variant ? [1, 2, 3, 4, 5, 6, 7, 8].filter((n) => f.variant(word, n)).map((n) => [word + n, ""]) : [];
+      tile.after(...list.map(([w, drawn]) => wordTile(w, "variant of " + word, true, drawn)));
     }
     filterSheet();
   }
