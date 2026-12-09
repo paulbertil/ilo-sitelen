@@ -643,6 +643,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 .wt.mk.nofit .wt-g { width: 64px; }
 .wt.nofit .wt-w { color: var(--muted); }
 .wt.mk { grid-column: span 2; }
+/* The ticks of a font of your own hang under its line: room for them, so they stay off the tile's sign. */
+.wt.tk .wt-g { margin-bottom: 0.2em; }
 .wt.ro { cursor: default; }
 .sheet-empty { color: var(--muted); font-size: 0.9rem; padding: 18px 0; margin: 0; }
 /* The sources, at the end of the list: they scroll with the words rather than taking room under them. */
@@ -1027,7 +1029,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // without them was made before, or has no la drawn: typed whole, a(kulijo jami) would show its brackets there.
   const MI_LONG = new Set("pi a alasa anu awen kama ken kepeken lon n nanpa open pini sona tawa wile".split(" ")), LATER = new Set(["a", "n"]);
   // The note on a font is in this form. One in an older form was made with other code points (see renewOwn).
-  const NOTE = 2;
+  const NOTE = 3;
   // What else is looked for in the font: the zero-width joiner, the middle dot, and UCSUR's cartouche ends, stacking and
   // scaling joiners, long glyph ends (forward and reversed), middle dot and colon.
   const OWN_MARKS = [0x200D, 0xB7, 0xF1990, 0xF1991, 0xF1995, 0xF1996, 0xF1997, 0xF1998, 0xF199A, 0xF199B, 0xF199C, 0xF199D];
@@ -1039,7 +1041,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   function ownFont(meta) {
     if (!meta || typeof meta.name !== "string" || typeof meta.v !== "string" || !/^[a-z0-9]+$/.test(meta.v) || !Array.isArray(meta.has)) return null;
     const has = new Set(meta.has), list = (x) => new Set(Array.isArray(x) ? x.filter((k) => typeof k === "string") : []);
-    const mi = meta.mi && typeof meta.mi === "object" ? { words: list(meta.mi.words), vars: list(meta.mi.vars), comps: list(meta.mi.comps) } : null;
+    const mi = meta.mi && typeof meta.mi === "object" ? { rules: Number.isInteger(meta.mi.rules) && meta.mi.rules > 0 ? meta.mi.rules : 1, words: list(meta.mi.words), vars: list(meta.mi.vars), comps: list(meta.mi.comps) } : null;
     const typed = (w) => !!mi && WORDS.has(w) && !AT.has(w); // in letters: a word without a code point
     const draws = (w) => (typed(w) ? mi.words.has(w) : AT.has(w) && has.has(AT.get(w).codePointAt(0)) && !(meta.off && AFTER_KU.has(w) && !SAME.has(w)));
     const words = [...WORDS].filter(draws);
@@ -1073,7 +1075,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       id: OWN, own: true, name: meta.name.slice(0, 40) || "Your font", family: "OwnFont" + meta.v, v: meta.v, count: words.length,
       marks: OWN_MARKS.filter((cp) => has.has(cp)),
       // What is kept of it between visits: what was read, as it was read.
-      note: { f: NOTE, name: meta.name, v: meta.v, has: [...has], off: !!meta.off, ...(mi ? { mi: { words: [...mi.words], vars: [...mi.vars], comps: [...mi.comps] } } : {}) },
+      note: { f: NOTE, name: meta.name, v: meta.v, has: [...has], off: !!meta.off, ...(mi ? { mi: { rules: mi.rules, words: [...mi.words], vars: [...mi.vars], comps: [...mi.comps] } } : {}) },
       url: OWN, // not fetched: only "this is not nasin nanpa", as for the fonts in fonts/. loadFont() takes the bytes from data()
       data: ownData,
       lacks: new Set([...WORDS].filter((w) => !words.includes(w))),
@@ -1087,7 +1089,14 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       // Undefined for one that goes by code points.
       typed: mi ? (core) => (needs(core) ? piece(core) : undefined) : null,
       join,
-      cart: has.has(0xF1990) && has.has(0xF1991) ? (ws) => (ws.some(needs) ? "[" + ws.join(GAP) + "]" : "\u{F1990}" + ws.map((w) => AT.get(w)).join("") + "\u{F1991}") : null,
+      // A name: its words, and between them the marks a name can hold, each as typed: a run of commas (the ticks of
+      // the word before it), a full stop or a colon. By code points the commas stay commas, which the font reads
+      // after a code point too, and the dot and the colon are the font's. Typed whole, a no-break space goes between
+      // two words only: a mark keeps them apart by itself.
+      cart: has.has(0xF1990) && has.has(0xF1991) ? (ws) => (ws.some(needs) ? "[" + ws.reduce((out, w, i) => out + (i && !inName(w) && !inName(ws[i - 1]) ? GAP : "") + w, "") + "]"
+        : "\u{F1990}" + ws.map((w) => (inName(w) ? w.replace(/\./g, dot).replace(/:/g, colon) : AT.get(w))).join("") + "\u{F1991}") : null,
+      // Only a font made in sitelen mi with rules 2 or later frames a full stop, a colon and ticks in a name.
+      nameMarks: !!mi && mi.rules >= 2,
       // Without the long glyph characters a long glyph is drawn as its words, without the line, as linja pona does.
       // So is one whose head a font made in sitelen mi does not draw long.
       lined: (L) => (L.rev ? rev : fwd && (!mi || held(L.head))),
@@ -1105,7 +1114,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // A note from before the code points were the chart's (no f, or an older one): its words after ku were looked for
   // at other code points, so only the 137 up to ku are taken from it, until the file is read again (renewOwn).
   const ownStale = (meta) => !!meta && meta.f !== NOTE;
-  const ownOlder = (meta) => ({ ...meta, f: NOTE, off: false, mi: undefined, has: Array.isArray(meta.has) ? meta.has.filter((cp) => cp < 0xF19A0 || OWN_MARKS.includes(cp)) : meta.has });
+  // A note in form 2 is right as far as it goes: it only lacks the number of the font's rules (see ownFont), so until
+  // the file is read again a name with dots or ticks in it is not drawn, and everything else is.
+  const ownOlder = (meta) => (meta.f === 2 ? { ...meta, f: NOTE } : { ...meta, f: NOTE, off: false, mi: undefined, has: Array.isArray(meta.has) ? meta.has.filter((cp) => cp < 0xF19A0 || OWN_MARKS.includes(cp)) : meta.has });
   // The tables of a font file that say what it is and what it draws: name and cmap, and SLMI, which a font made in
   // sitelen mi carries (JSON: app "sitelen mi", and under glyphs every drawing by its word). Reads OpenType and TrueType
   // (.otf, .ttf, the first font of a collection) and WOFF, whose tables are deflated one by one. WOFF2 is packed in a
@@ -1161,7 +1172,9 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       if (made && made.app === "sitelen mi" && made.glyphs && typeof made.glyphs === "object") {
         const inked = (k) => Array.isArray(made.glyphs[k]) && made.glyphs[k].length > 0, cleared = (k) => Array.isArray(made.glyphs[k]) && !made.glyphs[k].length;
         const words = [...WORDS].filter((w) => !AT.has(w) && inked(w)), inFont = (w) => (AT.has(w) ? has.includes(AT.get(w).codePointAt(0)) : words.includes(w));
-        mi = { words, vars: Object.keys(made.glyphs).filter((k) => { const m = /^([a-z]+)([1-8])$/.exec(k); return !!m && WORDS.has(m[1]) && inked(k) && inFont(m[1]); }),
+        // rules: the number of the rules the font was built with, 1 for a font made before it had one. From 2 on a
+        // name can hold a full stop, a colon and ticks.
+        mi = { rules: Number.isInteger(made.rules) && made.rules > 0 ? made.rules : 1, words, vars: Object.keys(made.glyphs).filter((k) => { const m = /^([a-z]+)([1-8])$/.exec(k); return !!m && WORDS.has(m[1]) && inked(k) && inFont(m[1]); }),
           comps: Object.keys(made.compounds && typeof made.compounds === "object" ? made.compounds : {}).filter((k) => { const m = /^([a-z]+)[&+\-]([a-z]+)$/.exec(k); return !!m && inFont(m[1]) && inFont(m[2]) && !cleared(k); }) };
       }
     } catch {}
@@ -1208,6 +1221,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // Words run together, as a cartouche holds them: "mamaala" is mama, ala. Longest word first, backing off when the
   // rest will not split. Each start is tried once, so a text that will not split (one typed halfway) stays quick.
   // Only words that pass can() count, so a font without misa still reads "misama" as mi, sama.
+  // A piece of a name that is a mark and not a word: commas (ticks), a full stop or a colon.
+  const inName = (w) => /^[.,:]/.test(w);
   function splitWords(s, can) {
     const memo = new Map();
     const from = (i) => {
@@ -1225,7 +1240,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   }
   // A glyph segment spelled for font f, or null when f cannot draw all of it.
   // A long glyph, pi(toki pona), is spelled from its words, each spelled on its own; the font's long() joins them.
-  // Syllable ticks in a cartouche, [pona,,], are not spelled, since a comma does not split into words.
+  // Syllable ticks and dots in a cartouche, [pona,,] or [nasa. olin], are spelled only for a font that frames them,
+  // one made in sitelen mi with rules 2 or later; for any other they are not, and the name is shown as letters.
   // A variant the font has, [kulijo1 su], is a piece of a name as it stands between spaces: it does not split into
   // words, and only a font made in sitelen mi says which it has.
   function spell(seg, f) {
@@ -1240,10 +1256,24 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     if (seg.t[0] === "[") {
       const end = seg.t.indexOf("]"), inner = seg.t.slice(1, end);
       const own = (p) => { const m = /^([a-z]+)([1-8])$/.exec(p); return !!m && !!f.variant && can(m[1]) && f.variant(m[1], +m[2]); };
-      const ws = (seg.parts || [inner]).map((p) => (own(p) ? [p] : splitWords(p, can)));
-      if (ws.some((w) => !w)) return null;
-      const flat = ws.flat();
-      return f.cart && flat.every((w) => can(w) || own(w)) ? f.cart(flat) + f.punct(seg.t.slice(end + 1)) : null;
+      // Between the words a name may hold marks: a full stop, a colon, and commas, the ticks of the word they follow.
+      // Only a font that says it frames them gets them (nameMarks), and only as it frames them: ticks straight
+      // after a word, eight at the most. Anything else is not drawn, as in every other font.
+      const flat = [];
+      for (const p of seg.parts || [inner]) for (const bit of p.match(/[.,:]+|[^.,:]+/g) || []) {
+        if (inName(bit)) {
+          if (!f.nameMarks) return null;
+          for (const run of bit.match(/,+|[.:]/g)) {
+            if (run[0] === "," && (run.length > 8 || !flat.length || inName(flat[flat.length - 1]))) return null;
+            flat.push(run);
+          }
+          continue;
+        }
+        const ws = own(bit) ? [bit] : splitWords(bit, can);
+        if (!ws) return null;
+        flat.push(...ws);
+      }
+      return f.cart && flat.some((w) => !inName(w)) && flat.every((w) => inName(w) || can(w) || own(w)) ? f.cart(flat) + f.punct(seg.t.slice(end + 1)) : null;
     }
     const p = (seg.t.match(TRAIL) || [""])[0], core = seg.t.slice(0, seg.t.length - p.length);
     if (!core) return f.punct(p);
@@ -1473,7 +1503,13 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const segs = [];
     const re = /\[[^\]]*\]?|[A-Za-z0-9&+\-]+\s*\([^)]*\)?|[({][^)}]*[)}]\s*la\b(?![&+\-])|[^\s\[)}]*[)}](?=la[&+\-])|[^\s\[]+/g;
     let m;
-    while ((m = re.exec(line))) segs.push(...tokenSegs(m[0], base + m.index, names));
+    while ((m = re.exec(line))) {
+      // A word that holds nothing, then a space and a bracket: mi (tenpo ni) la. The bracket is not the word's, so the
+      // word is read alone and the reading goes on from the bracket, where it may start a run that la ends.
+      const h = /^([A-Za-z0-9&+\-]+)\s+[({]/.exec(m[0]);
+      if (h && !LONG.has(h[1].toLowerCase())) { segs.push(...tokenSegs(h[1], base + m.index, names)); re.lastIndex = m.index + h[1].length; continue; }
+      segs.push(...tokenSegs(m[0], base + m.index, names));
+    }
     return segs;
   }
 
@@ -2677,6 +2713,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     for (const g of sheetBody.querySelectorAll(".wt-g[data-g]")) {
       const t = g.parentNode, text = "m" in g.dataset ? markSample(g.dataset.g) : fits(g.dataset.g) ? g.dataset.g : null, no = text == null;
       t.classList.toggle("nofit", no);
+      t.classList.toggle("tk", !no && !!fontOf(state.font).nameMarks && /\[[^\]]*,/.test(text));
       t.title = t.dataset.t + (no ? ". Not in " + fontOf(state.font).name + ": written as letters" : "");
       if (no) g.replaceChildren(); else setGlyphs(g, text);
     }

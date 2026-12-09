@@ -1,7 +1,9 @@
 {
  "chart": "UCSUR sitelen pona, as updated 2026-01-17",
+ "rules": 2,
  "variants": 8,
  "selector": 65024,
+ "ticks": 8,
  "long": [
   "pi",
   "a",
@@ -19,6 +21,9 @@
   "sona",
   "tawa",
   "wile"
+ ],
+ "back": [
+  "la"
  ],
  "words": {
   "a": 989440,
