@@ -41,13 +41,14 @@ t("164 words have a code point, 17 have none", [AT.size, [...WORDS].filter((w) =
 t("44 words come after ku", [AFTER_KU.size, AFTER_KU.has("pake"), AFTER_KU.has("ku")], [44, true, false]);
 t("the words sitelen mi draws long", [...MI_LONG], said.long);
 
-// 2. A font made in sitelen mi with every word drawn, pana1 and kulijo1, three compounds, and one made and then
+// 2. A font made in sitelen mi with every word drawn, pana1, kulijo1 and wile1, eight compounds, and one made and then
 // cleared (pona-toki), which is not in the font. A segment that needs
 // letters (a word without a code point, a variant) is in letters all through: the browser shapes letters and code points apart,
 // and a long glyph, a name or a compound of both would fall into its pieces.
 {
   const meta = await readFont(bytes("all.otf"), "all.otf"), f = use(meta);
-  t("all.otf: read as made in sitelen mi, nothing past the chart", [meta.f, meta.off, meta.mi.words.length, [...meta.mi.vars].sort(), [...meta.mi.comps].sort()], [NOTE, false, 17, ["kulijo1", "pana1"], ["kulijo+pona", "pake-toki", "toki-pona"]]);
+  t("all.otf: read as made in sitelen mi, nothing past the chart", [meta.f, meta.off, meta.mi.words.length, [...meta.mi.vars].sort(), [...meta.mi.comps].sort()], [NOTE, false, 17, ["kulijo1", "pana1", "wile1"], ["kulijo+pona", "la-toki", "mi&sina", "pake-toki", "tawa-pona", "toki-pi", "toki-pona", "tomo-tawa"]]);
+  t("all.otf: its rules are the ones sitelen mi has now", [meta.mi.rules, f.note.mi.rules, f.nameMarks], [said.rules, said.rules, true]);
   t("all.otf: no word is lacking", [...f.lacks], []);
   t("all.otf: a word on the chart is its code point, after ku too", [...WORDS].filter((w) => AT.has(w) && f.word(w) !== ch(w)), []);
   t("all.otf: a word without a code point is its letters", [...WORDS].filter((w) => !AT.has(w) && f.word(w) !== w), []);
@@ -87,6 +88,15 @@ t("the words sitelen mi draws long", [...MI_LONG], said.long);
   t("all.otf: a name with a word in letters is typed whole", sent(f, "[kulijo su]").map(cp), [cp("[kulijo\u00A0su]")]);
   // A variant stands in a name as it was typed, between spaces, and takes the name into letters like a word without a code point.
   t("all.otf: a name with a variant is typed whole, of a word up to ku too", sent(f, "[kulijo1 su] [pana1 su] [su kulijo1] [pana1]").map(cp), [cp("[kulijo1\u00A0su]"), cp("[pana1\u00A0su]"), cp("[su\u00A0kulijo1]"), cp("[pana1]")]);
+  // Dots, colons and ticks in a name (rules 2): by code points the commas stay commas, straight after the word they
+  // are the ticks of, and the dot and the colon are the font's own; with a word in letters the name is typed whole.
+  t("all.otf: a name with ticks and dots goes by code points", sent(f, "[nasa,,, olin, pini. esun,,] [toki: pona..]").map(cp), [cp("\u{F1990}" + ch("nasa") + ",,," + ch("olin") + "," + ch("pini") + "\u{F199C}" + ch("esun") + ",," + "\u{F1991}"), cp("\u{F1990}" + ch("toki") + "\u{F199D}" + ch("pona") + "\u{F199C}\u{F199C}" + "\u{F1991}")]);
+  t("all.otf: with a word in letters or a variant it is typed whole, a no-break space between two words only", sent(f, "[kulijo,, su. pona] [pana1, toki]").map(cp), [cp("[kulijo,,su.pona]"), cp("[pana1,toki]")]);
+  t("all.otf: run together or spaced, the name is the same", [sent(f, "[toki,pona.]"), sent(f, "[toki ,  pona .]")], [sent(f, "[toki, pona.]"), sent(f, "[toki, pona.]")]);
+  t("all.otf: ticks that are no word's, or more than eight, leave the name as letters", sent(f, "[,toki] [toki.,] [toki,,,,,,,,,] [.] [,]"), [null, null, null, null, null]);
+  // A font made before sitelen mi framed them says rules 1, or nothing: such a name stays letters, as in every other font.
+  const before = ownFont({ ...meta, mi: { ...meta.mi, rules: 1 }, v: "t" }), unsaid = ownFont({ ...meta, mi: { words: meta.mi.words, vars: meta.mi.vars, comps: meta.mi.comps }, v: "t" });
+  t("all.otf with rules 1, or with none said: no ticks or dots in a name, a plain name as ever", [before.nameMarks, unsaid.nameMarks, sent(before, "[pona,,] [toki. pona]"), sent(unsaid, "[pona,,]"), sent(before, "[toki pona]").map(cp)], [false, false, [null, null], [null], [cp("\u{F1990}" + ch("toki") + ch("pona") + "\u{F1991}")]]);
   t("all.otf: a variant the font has not got, or one run into the next word, leaves the name as letters", sent(f, "[pana2 su] [toki1 su] [kulijo1su]"), [null, null, null]);
   // A space would cut the text in two on a canvas, where Chrome shapes word by word: a no-break space goes between.
   t("all.otf: nothing typed whole holds a space", sent(f, "pi(kulijo nimisin jami) [kulijo su po] wile(kulijo) (kulijo jami) la a(kulijo jami)").filter((x) => / /.test(x)), []);
@@ -95,6 +105,8 @@ t("the words sitelen mi draws long", [...MI_LONG], said.long);
   t("nasin nanpa: kulijo1 is past its alternates, pana1 and ni8 are not", [pastAlt(seg("kulijo1")), pastAlt(seg("pana1")), pastAlt(seg("ni8")), pastAlt(seg("wile1(pona)")), pastAlt(seg("pi(kulijo1)"))], [true, false, false, false, true]);
   // A name holds its words run together, [janmute1]: an alternate after another word is still nasin nanpa's own.
   t("nasin nanpa: a name goes to it whatever alternate it holds", ["[jan mute1]", "[mi a2]", "[pona ni3]", "[jan 2]", "[mute1 jan]", "[ni3]", "[janmute1]"].map((s) => pastAlt(seg(s))), [false, false, false, false, false, false, false]);
+  // A word that holds nothing, a space and a bracket: the bracket starts a run of its own, which la ends.
+  t("all.otf: a la phrase after a word is long all the same", [sent(f, "mi (toki pona) la").map(cp), sent(f, "taso (toki) la mi").map(cp), sent(f, "pi (toki pona)").map(cp)], [[cp(ch("mi")), cp("\u{F199A}" + ch("toki") + ch("pona") + "\u{F199B}" + ch("la"))], [cp(ch("taso")), cp("\u{F199A}" + ch("toki") + "\u{F199B}" + ch("la")), cp(ch("mi"))], [cp(ch("pi") + "\u{F1997}" + ch("toki") + ch("pona") + "\u{F1998}")]]);
   // The note kept of it gives the same font back.
   const again = ownFont(JSON.parse(JSON.stringify(f.note)));
   t("all.otf: the note kept of it reads back as the same font", [ownStale(f.note), [...again.lacks], sent(again, "kulijo1 pana1 nimisin pake-toki")], [false, [], sent(f, "kulijo1 pana1 nimisin pake-toki")]);
@@ -123,6 +135,9 @@ t("the words sitelen mi draws long", [...MI_LONG], said.long);
   const before = { name: "x", v: "t", has: [said.words.toki, said.words.pona, 0xF19AD, 0xF19B2, 0xF19BB, 0xF1990, 0xF1991, 0x200D] };
   const f = ownFont(ownOlder(before));
   t("an old note is stale, a new one is not", [ownStale(before), ownStale({ ...before, f: NOTE }), ownStale(null)], [true, false, false]);
+  // A note in form 2 lacks only the rules: it keeps what it has until the file is read again.
+  const two = { f: 2, name: "x", v: "t", has: [said.words.toki, said.words.nimisin, 0xF1990, 0xF1991], off: false, mi: { words: ["kulijo"], vars: [], comps: [] } }, kept = ownFont(ownOlder(two));
+  t("a note in form 2 is stale, keeps its words and has no ticks yet", [ownStale(two), [...WORDS].filter((w) => !kept.lacks.has(w)), kept.nameMarks, kept.note.f], [true, ["toki", "kulijo", "nimisin"].sort((a, b) => [...WORDS].indexOf(a) - [...WORDS].indexOf(b)), false, NOTE]);
   t("an old note: the words up to ku and the marks", [[...WORDS].filter((w) => !f.lacks.has(w)), f.marks, !!f.cart], [["pona", "toki"], [0x200D, 0xF1990, 0xF1991], true]);
 }
 
