@@ -14,9 +14,9 @@ html.onebox #mirror { display: none; }
 @media (max-width: 419px) { html.onebox .copy-rest { display: none; } }
 @media (max-width: 369px) { .ed-bar-left, .ed-bar .actions { gap: 4px; } html.onebox #copy { padding: 0 12px; } }
 @media (max-width: 358px) { html.onebox .copy-label { display: none; } html.onebox #copy { width: 42px; padding: 0; } }
-/* Settings → Letters, the sub-setting of One box: under it with no rule between, set in to line up with its name. */
-.setting-sub { border-top: 0; padding-top: 0; padding-left: 34px; }
-.setting-sub .setting-name { font-size: 0.92rem; }
+/* Letters, the switch for the box's two looks: on a line under the box, at the right, above the chips. */
+.ed-letters { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; padding-right: 4px; font: 600 0.88rem/1.2 var(--font); cursor: pointer; }
+.ed-letters .switch { flex: none; }
 .ed-shell:focus-within { outline: var(--bw) solid var(--accent); outline-offset: 3px; }
 .ed {
   --gs: 28px;
