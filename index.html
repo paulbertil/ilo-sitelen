@@ -646,6 +646,10 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
 /* The ticks of a font of your own hang under its line: room for them, so they stay off the tile's sign. */
 .wt.tk .wt-g { margin-bottom: 0.2em; }
 .wt.ro { cursor: default; }
+/* A glyph in another font than nasin nanpa knows how wide it is (--wem, in glyph sizes) and shrinks to fit its tile:
+   the tile is a size container, so 100cqi is its width inside the padding. */
+.wt.fit { container-type: inline-size; }
+.wt.fit .wt-g { font-size: min(30px, 100cqi / var(--wem)); }
 .sheet-empty { color: var(--muted); font-size: 0.9rem; padding: 18px 0; margin: 0; }
 /* The sources, at the end of the list: they scroll with the words rather than taking room under them. */
 .sheet-foot { margin: 16px 0 0; padding: 10px 0 env(safe-area-inset-bottom, 0px); border-top: var(--bw) solid var(--line); font-size: 0.72rem; font-weight: 500; line-height: 1.35; color: var(--muted); }
@@ -1365,6 +1369,11 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     const n = nasinWhere();
     return n ? ink(run.text, run.family).down * run.k + run.dy - n.c : 0; // not known: no extra room, as before
   }
+  // And above it, the same way: the frame of a name in a font of your own can reach far up.
+  function above(run) {
+    const n = nasinWhere();
+    return n ? ink(run.text, run.family).up * run.k - run.dy + n.c : 0;
+  }
   // Loads a font once. Until it has, nothing is drawn in it; once it has, whatever shows it is drawn (fontLoaded).
   function loadFont(id) {
     const f = fontOf(id);
@@ -1408,13 +1417,17 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // Glyphs in the page (a cheat sheet tile, the tap bubble) drawn as the image would draw them in the chosen font.
   // nasin nanpa gets the text as toFont() spells it; another font gets one span per segment, spelled, scaled and shifted, and
   // shows nothing until it has loaded.
+  // For another font it gives how wide the glyphs are, as a share of the node's font size: measured on a canvas, since
+  // the node may be out of sight (the cheat sheet's tiles are made while it is closed). Undefined for nasin nanpa.
   function setGlyphs(node, str, segs) {
     if (state.font === "nasin") { node.textContent = segs ? segs.map(nasinText).join(" ") : toFont(str); return; }
-    if (!loaded.has(state.font)) { node.replaceChildren(); return; }
-    const kids = [];
+    if (!loaded.has(state.font)) { node.replaceChildren(); return 0; }
+    const kids = [], wide = (font, text) => { inkCtx.font = font; return inkCtx.measureText(text).width / INK_PX; };
+    let w = 0;
     (segs || parseLine(str, true)).forEach((s, i) => {
       const r = runFor(s, 1, state.font);
-      if (i) kids.push(" ");
+      if (i) { kids.push(" "); w += wide(`${INK_PX}px ${FONT}`, " "); }
+      w += r.family ? wide(`${INK_PX * r.k}px ${r.family}`, r.text) : wide(`600 ${INK_PX * 0.42}px ${SANS}`, r.text);
       const span = el("span", {}, r.text);
       // Scaled up, a glyph outgrows the parent's line box; "normal" gives it the font's own ascent and descent instead,
       // and a vertical-align shift (unlike a relative top) makes the line box room for the glyph it moves.
@@ -1423,6 +1436,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       kids.push(span);
     });
     node.replaceChildren(...kids);
+    return w;
   }
 
   const $ = (id) => document.getElementById(id);
@@ -2721,7 +2735,12 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
       t.classList.toggle("nofit", no);
       t.classList.toggle("tk", !no && !!fontOf(state.font).nameMarks && /\[[^\]]*,/.test(text));
       t.title = t.dataset.t + (no ? ". Not in " + fontOf(state.font).name + ": written as letters" : "");
-      if (no) g.replaceChildren(); else setGlyphs(g, text);
+      const w = no ? undefined : setGlyphs(g, text);
+      if (no) g.replaceChildren();
+      // Another font may draw a glyph wider than its tile, as a name in a font of your own can be: it is made smaller
+      // until it fits (.wt.fit), and never larger than the others.
+      t.classList.toggle("fit", w > 0);
+      if (w > 0) g.style.setProperty("--wem", w.toFixed(3)); else g.style.removeProperty("--wem");
     }
   }
   // A mark's tile is judged on the mark, not on the words of its sample: a font that lacks toki, as a half-drawn font
@@ -3081,7 +3100,7 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     if (oneboxEl.checked) {
       // preview: no longer used by beta/onebox.js, but an older copy of it, still in a service worker's cache, makes
       // its Preview chip with it.
-      window.__app = { parseLine, state, store, textEl, gloss, bare, runFor, below, setGlyphs, markTyping, preview, WORDS, LEAD, FONT };
+      window.__app = { parseLine, state, store, textEl, gloss, bare, runFor, below, above, setGlyphs, markTyping, preview, WORDS, LEAD, FONT };
       const files = [el("link", { rel: "stylesheet", href: "beta/onebox.css" }), el("script", { src: "beta/onebox.js" })];
       let left = files.length;
       for (const f of files) { f.addEventListener("load", () => { if (!--left) shown(); }); f.addEventListener("error", shown); }

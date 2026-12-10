@@ -14,7 +14,7 @@
   try { probeEl.contentEditable = "plaintext-only"; } catch {} // browsers without it throw here; "true" does for them
   if (!app || !("onbeforeinput" in probeEl) || !window.InputEvent || !("getTargetRanges" in InputEvent.prototype)) return;
 
-  const { parseLine, state, store, textEl, gloss, bare, runFor, below, setGlyphs, markTyping, WORDS, LEAD, FONT } = app;
+  const { parseLine, state, store, textEl, gloss, bare, runFor, below, above, setGlyphs, markTyping, WORDS, LEAD, FONT } = app;
   const root = document.documentElement;
   let letters = store.get("onebox-letters", "0") === "1"; // each word's letters under its glyph, or glyphs only
 
@@ -140,6 +140,12 @@
           // the drawing goes beside the letters, which sit in a child that is given no size while the drawing shows.
           span.dataset.k = "rep"; span.dataset.g = r.text;
           const inner = mk("span", "src"); inner.textContent = src; span.replaceChildren(inner);
+          // A drawing that reaches past its row, like a name in a font of your own with its tall frame and the ticks
+          // under it, gets room, or it runs into the row above or below. A row ends 0.725 of the glyph size from its
+          // middle (its line height is 1.45), and the room keeps the ink 0.1 clear of that end, so it starts at 0.625
+          // and grows from nothing. It goes on both sides, as much as the side that reaches furthest needs.
+          const over = r.family === FONT || typeof below !== "function" || typeof above !== "function" ? 0 : Math.max(below(r), above(r)) - 0.625;
+          if (over > 0) span.style.setProperty("--ro", `calc(var(--gs) * ${over.toFixed(3)})`);
         }
       }
       spans[i] = span;
