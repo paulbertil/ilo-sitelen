@@ -101,20 +101,28 @@ try {
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 img { max-width: 100%; }
-html { scroll-padding-top: calc(60px + env(safe-area-inset-top, 0px)); }
+/* The page is at least as tall as the screen, and body fills html, so the footer sits at the bottom of the screen when
+   there is little above it. body takes its height from html rather than from a height of its own, so it is never taller
+   than html: in the app installed on an iPhone, a body a status bar taller than the screen left the page that much to
+   scroll, and iOS blurred the top bar under the status bar. */
+html {
+  scroll-padding-top: calc(60px + env(safe-area-inset-top, 0px));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
 html:has(#install:not([hidden])) { scroll-padding-top: 100px; } /* the install hint sticks above the top bar, in a browser tab only */
 /* Installed on an iPhone, the black-translucent status bar moves the document up, which leaves a bar at the bottom of the screen. */
 @media (display-mode: standalone) { html { min-height: calc(100% + env(safe-area-inset-top, 0px)); } }
 html, body { background: var(--bg); color: var(--fg); }
-/* The page is at least as tall as the screen, and the column takes what the top bar leaves, so the footer sits at the
-   bottom of the screen when there is little above it. */
+/* The column takes what the top bar leaves. */
 body {
   margin: 0;
   padding-bottom: env(safe-area-inset-bottom, 0px);
   font: 600 16px/1.5 var(--font);
   -webkit-text-size-adjust: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
 }
@@ -131,10 +139,6 @@ body {
   gap: 26px;
 }
 .wrap > footer { margin-top: auto; }
-/* Installed on an iPhone, html is the screen and the status bar tall (above), so body is too, or the footer stops short of the bottom. */
-@media (display-mode: standalone) {
-  body { min-height: calc(100vh + env(safe-area-inset-top, 0px)); min-height: calc(100dvh + env(safe-area-inset-top, 0px)); }
-}
 
 /* Focus: an ochre ring a little way out from the edge, so it reads on the ochre controls too. */
 :is(button, .btn, textarea, .switch, .sheet-q, .s-paste):focus-visible { outline: var(--bw) solid var(--accent); outline-offset: 3px; }
