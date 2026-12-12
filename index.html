@@ -106,20 +106,34 @@ html:has(#install:not([hidden])) { scroll-padding-top: 100px; } /* the install h
 /* Installed on an iPhone, the black-translucent status bar moves the document up, which leaves a bar at the bottom of the screen. */
 @media (display-mode: standalone) { html { min-height: calc(100% + env(safe-area-inset-top, 0px)); } }
 html, body { background: var(--bg); color: var(--fg); }
+/* The page is at least as tall as the screen, and the column takes what the top bar leaves, so the footer sits at the
+   bottom of the screen when there is little above it. */
 body {
   margin: 0;
   padding-bottom: env(safe-area-inset-bottom, 0px);
   font: 600 16px/1.5 var(--font);
   -webkit-text-size-adjust: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
 }
 .wrap {
+  flex: 1 0 auto;
+  width: 100%;
   max-width: 560px;
   margin: 0 auto;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-block: 16px 40px;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 26px;
+}
+.wrap > footer { margin-top: auto; }
+/* Installed on an iPhone, html is the screen and the status bar tall (above), so body is too, or the footer stops short of the bottom. */
+@media (display-mode: standalone) {
+  body { min-height: calc(100vh + env(safe-area-inset-top, 0px)); min-height: calc(100dvh + env(safe-area-inset-top, 0px)); }
 }
 
 /* Focus: an ochre ring a little way out from the edge, so it reads on the ochre controls too. */
@@ -493,8 +507,11 @@ details ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
 details p { margin: 8px 0 0; }
 summary h2 { display: inline; margin: 0; font: inherit; }
 code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.85em; border: 2px solid var(--line); border-radius: 7px; padding: 0 5px; }
-footer { color: var(--muted); font-size: 0.8rem; text-align: center; }
+footer { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--muted); font-size: 0.8rem; text-align: center; }
 footer a { color: inherit; }
+/* "pali tan jan Pewi" in sitelen pona, as in sitelen mi's footer: the glyphs link to GitHub. */
+footer .foot-sp { font: 400 24px/1 "NasinNanpa"; white-space: nowrap; text-decoration: none; }
+footer .foot-sp:hover { color: var(--fg); }
 
 /* ---- Recents shelf: what you sent, as you sent it. Slides in from the left on a phone, a column beside the app on a wide screen. ---- */
 .icon-btn { padding: 9px; border-radius: 10px; border-color: transparent; background: transparent; }
@@ -767,7 +784,12 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     <p>Type toki pona in the box above. ilo sitelen draws it in sitelen pona and gives you an image to paste into WhatsApp, Discord, Telegram or any chat. There is no font or keyboard to install, and it works offline once added to your home screen. It converts toki pona to sitelen pona, it does not translate: you write the toki pona, it draws the glyphs from the nasin nanpa font.</p>
   </details>
 
-  <footer>Created by jan Pewi · <a href="https://github.com/paulbertil" target="_blank" rel="noopener">GitHub</a><br>Glyphs from <a href="https://github.com/ETBCOR/nasin-nanpa" target="_blank" rel="noopener">nasin nanpa</a> by jan Itan (MIT license), <a href="https://github.com/janSame/linja-pona" target="_blank" rel="noopener">linja pona</a> by jan Same and <a href="https://github.com/kreativekorp/sitelen-seli-kiwen" target="_blank" rel="noopener">sitelen seli kiwen</a> by jan Lepeka (SIL Open Font License).</footer>
+  <footer>
+    <!-- "pali tan jan [pilin esun waso ike]" as UCSUR characters, with no spaces, as in sitelen mi: Safari shapes each
+         word apart from the spaces between, so as letters the frame of the name would come apart. -->
+    <a class="foot-sp" href="https://github.com/paulbertil" target="_blank" rel="noopener" aria-label="pali tan jan Pewi: jan Pewi on GitHub" title="pali tan jan Pewi (GitHub)">&#xF1949;&#xF1967;&#xF1911;&#xF1990;&#xF194E;&#xF190B;&#xF1974;&#xF190D;&#xF1991;</a>
+    <span>Glyphs from <a href="https://github.com/ETBCOR/nasin-nanpa" target="_blank" rel="noopener">nasin nanpa</a> by jan Itan (MIT license), <a href="https://github.com/janSame/linja-pona" target="_blank" rel="noopener">linja pona</a> by jan Same and <a href="https://github.com/kreativekorp/sitelen-seli-kiwen" target="_blank" rel="noopener">sitelen seli kiwen</a> by jan Lepeka (SIL Open Font License).</span>
+  </footer>
 </main>
 
 <aside class="shelf" id="shelf" aria-label="Recents">
