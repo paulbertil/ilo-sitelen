@@ -131,6 +131,10 @@ body {
   gap: 26px;
 }
 .wrap > footer { margin-top: auto; }
+/* Installed on an iPhone, html is the screen and the status bar tall (above), so body is too, or the footer stops short of the bottom. */
+@media (display-mode: standalone) {
+  body { min-height: calc(100vh + env(safe-area-inset-top, 0px)); min-height: calc(100dvh + env(safe-area-inset-top, 0px)); }
+}
 
 /* Focus: an ochre ring a little way out from the edge, so it reads on the ochre controls too. */
 :is(button, .btn, textarea, .switch, .sheet-q, .s-paste):focus-visible { outline: var(--bw) solid var(--accent); outline-offset: 3px; }
