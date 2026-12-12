@@ -3142,11 +3142,12 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
   // lands on someone mid-task. Shown is told: it does not come again, whatever the answer.
   // The four words are drawn from the strokes of jan Pewi's own font, made in sitelen mi (its SLMI table): x y pairs
   // in a 1000 box, y down, a stroke per "|", a dot a stroke of one point.
-  // The switch: the spotlight stays off until sitelen mi is ready for everyone; then set SPOTLIGHT_SITELEN_MI to true
-  // (and bump sw.js). Till then ?spotlight=sitelen-mi in the address turns it on in this browser only, and lets it
-  // show once more (on a visit after the first, like for everyone); ?spotlight=off turns it off again. The address
-  // loses the word at once. A later spotlight can take the same ?spotlight=<its name>.
-  const SPOTLIGHT_SITELEN_MI = false;
+  // The switch: on for everyone since sitelen mi is ready (set it back to false, and release, to stop new showings;
+  // it cannot be taken back from those who have seen it). ?spotlight=sitelen-mi in the address lets it show once
+  // more in this browser (on a visit after the first, like for everyone). While the switch is off, that word also
+  // turns it on in this browser only, and ?spotlight=off turns it off again. The address loses the word at once.
+  // A later spotlight can take the same ?spotlight=<its name>.
+  const SPOTLIGHT_SITELEN_MI = true;
   {
     const q = new URLSearchParams(location.search), name = q.get("spotlight");
     if (name) {
