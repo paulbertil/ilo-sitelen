@@ -486,6 +486,12 @@ label.setting { cursor: pointer; }
 .fontcount { grid-column: 1 / -1; min-width: 0; margin: 4px 0 0; display: flex; gap: 8px; align-items: flex-start; font-size: 0.86rem; font-weight: 500; line-height: 1.35; }
 .fontcount svg { flex: none; width: 18px; height: 18px; }
 .fontpick .fontcount span { overflow: visible; white-space: normal; }
+/* Under the count line, a link to sitelen mi, the sibling app where you draw a font of your own: the same size and
+   spacing as the count line, with a pen for its icon. It stands in the page itself, under the cards the script makes. */
+.fontmi { grid-row: 4; grid-column: 1 / -1; margin-top: 6px; display: flex; gap: 8px; align-items: flex-start; font-size: 0.86rem; font-weight: 500; line-height: 1.35; color: inherit; text-decoration: none; }
+.fontmi svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.fontmi b { text-decoration: underline; text-underline-offset: 2px; }
+.fontmi .fontmi-out { width: 0.95em; height: 0.95em; margin-left: 2px; vertical-align: -0.12em; stroke-width: 2.4; }
 .filepick { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 /* A palette as a small round chip before its name. The Theme chip is half Dark, half White, since the image takes whichever
    the app shows: its gradient is set from the two palettes in the script. */
@@ -851,6 +857,8 @@ button.wt:hover { background: color-mix(in srgb, var(--accent) 40%, transparent)
     <span class="setting-name" id="font-name">Font</span>
     <span class="setting-help">How the glyphs look. What a font can't draw is shown as letters</span>
     <div class="fontpick" role="group" aria-labelledby="font-name" id="font"></div>
+    <!-- Written here, not by the script, so a crawler that does not run it finds the link too. -->
+    <a class="fontmi" href="https://sitelenmi.ilositelen.app" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Draw your own font in <b>sitelen mi</b><svg class="fontmi-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></span></a>
   </div>
   <label class="setting">
     <span class="setting-glyph" aria-hidden="true">nimi</span>
